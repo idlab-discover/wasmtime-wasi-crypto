@@ -31,6 +31,10 @@ impl SignatureKeyPair {
         alg: SignatureAlgorithm,
         options: Option<SignatureOptions>,
     ) -> CryptoResult<SignatureKeyPair> {
+        // Contexts belong to signatures, not to keys.
+        if let Some(options) = &options {
+            options.ensure_no_context()?;
+        }
         let kp = match alg.family() {
             SignatureAlgorithmFamily::ECDSA => {
                 SignatureKeyPair::Ecdsa(EcdsaSignatureKeyPair::generate(alg, options)?)

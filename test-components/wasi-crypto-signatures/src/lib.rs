@@ -37,6 +37,54 @@ mod tests {
         drop(opts);
     }
 
+    #[test]
+    fn options_context() {
+        // Port of the WITX reference test_signatures_options. Left out: reading
+        // the context back (`signature-options` has no getter) and options of
+        // another algorithm type (`signature-options` is its own type).
+        let (kp, pk) = generate_kp("Ed25519");
+        let options = SignatureOptions::new();
+
+        // Options without a context behave like no options at all.
+        let state = SignatureState::open(&kp, Some(&options)).unwrap();
+        state.update(b"test").unwrap();
+        let signature = state.sign().unwrap();
+        for verification_state in [
+            SignatureVerificationState::open(&pk, None).unwrap(),
+            SignatureVerificationState::open(&pk, Some(&options)).unwrap(),
+        ] {
+            verification_state.update(b"test").unwrap();
+            verification_state.verify(&signature).unwrap();
+        }
+
+        let result = options.set("no-such-option", b"value");
+        assert!(
+            matches!(result, Err(CryptoErrno::UnsupportedOption)),
+            "got {result:?}"
+        );
+
+        // Ed25519 has no context, so one has to be refused, even when it is empty.
+        for context in [&b"a context"[..], b""] {
+            options.set("context", context).unwrap();
+
+            let result = SignatureState::open(&kp, Some(&options)).map(drop);
+            assert!(
+                matches!(result, Err(CryptoErrno::UnsupportedOption)),
+                "state open with context {context:?}: got {result:?}"
+            );
+            let result = SignatureVerificationState::open(&pk, Some(&options)).map(drop);
+            assert!(
+                matches!(result, Err(CryptoErrno::UnsupportedOption)),
+                "verification state open with context {context:?}: got {result:?}"
+            );
+            let result = SignatureKeypair::generate("Ed25519", Some(&options)).map(drop);
+            assert!(
+                matches!(result, Err(CryptoErrno::UnsupportedOption)),
+                "keypair generate with context {context:?}: got {result:?}"
+            );
+        }
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     /// Generate a keypair, extract the public key, return both.
@@ -51,7 +99,7 @@ mod tests {
 
     /// Sign `msg` with `kp`, return the raw signature bytes.
     fn sign(kp: &SignatureKeypair, msg: &[u8]) -> Vec<u8> {
-        let state = SignatureState::open(kp).unwrap();
+        let state = SignatureState::open(kp, None).unwrap();
         state.update(msg).unwrap();
         let sig = state.sign().unwrap();
         drop(state);
@@ -70,7 +118,7 @@ mod tests {
         encoding: SignatureEncoding,
     ) -> Result<(), CryptoErrno> {
         let sig = Signature::import(alg, raw_sig, encoding)?;
-        let state = SignatureVerificationState::open(pk)?;
+        let state = SignatureVerificationState::open(pk, None)?;
         state.update(msg)?;
         state.verify(&sig)?;
         drop(state);
@@ -113,7 +161,7 @@ mod tests {
         // Calling sign() twice on the same state (without any update in between)
         // must succeed and return the same bytes — the state is not invalidated.
         let (kp, pk) = generate_kp("Ed25519");
-        let state = SignatureState::open(&kp).unwrap();
+        let state = SignatureState::open(&kp, None).unwrap();
 
         state.update(b"message").unwrap();
         let sig1 = state.sign().unwrap();
@@ -139,7 +187,7 @@ mod tests {
         // Pure Ed25519 does not support incremental re-feeding after sign().
         // A subsequent update() call must return UnsupportedFeature.
         let (kp, _pk) = generate_kp("Ed25519");
-        let state = SignatureState::open(&kp).unwrap();
+        let state = SignatureState::open(&kp, None).unwrap();
 
         state.update(b"message").unwrap();
         let sig = state.sign().unwrap();
@@ -160,7 +208,7 @@ mod tests {
         let (kp, pk) = generate_kp("Ed25519");
 
         // Incremental
-        let state = SignatureState::open(&kp).unwrap();
+        let state = SignatureState::open(&kp, None).unwrap();
         state.update(b"message part 1").unwrap();
         state.update(b"message part 2").unwrap();
         let raw_incremental = {
@@ -240,7 +288,7 @@ mod tests {
         let exported = ArrayOutput::pull(sig.export(SignatureEncoding::Raw).unwrap()).unwrap();
         let sig2 = Signature::import(alg, &exported, SignatureEncoding::Raw).unwrap();
 
-        let state = SignatureVerificationState::open(&pk).unwrap();
+        let state = SignatureVerificationState::open(&pk, None).unwrap();
         state.update(b"test").unwrap();
         state.verify(&sig2).unwrap();
         drop(state);
@@ -615,7 +663,7 @@ mod tests {
         let raw_sig = sign(&kp, b"test");
 
         let sig = Signature::import("Ed25519", &raw_sig, SignatureEncoding::Raw).unwrap();
-        let state = SignatureVerificationState::open(&pk).unwrap();
+        let state = SignatureVerificationState::open(&pk, None).unwrap();
         state.update(b"test").unwrap();
         state.verify(&sig).unwrap();
         drop(state);
@@ -632,7 +680,7 @@ mod tests {
         // For Raw encoding the returned bytes must be importable as Raw.
         let (kp, pk) = generate_kp("Ed25519");
 
-        let state = SignatureState::open(&kp).unwrap();
+        let state = SignatureState::open(&kp, None).unwrap();
         state.update(b"test").unwrap();
         let sig = state.sign().unwrap();
         drop(state);
@@ -646,7 +694,7 @@ mod tests {
 
         // Re-import and verify to confirm the bytes are valid
         let sig2 = Signature::import("Ed25519", &raw_bytes, SignatureEncoding::Raw).unwrap();
-        let vstate = SignatureVerificationState::open(&pk).unwrap();
+        let vstate = SignatureVerificationState::open(&pk, None).unwrap();
         vstate.update(b"test").unwrap();
         vstate.verify(&sig2).unwrap();
         drop(vstate);
@@ -667,7 +715,7 @@ mod tests {
         let alg = "RSA_PKCS1_2048_SHA256";
         let (kp, pk) = generate_kp(alg);
 
-        let state = SignatureState::open(&kp).unwrap();
+        let state = SignatureState::open(&kp, None).unwrap();
         state.update(b"first message").unwrap();
         let sig1 = state.sign().unwrap();
         let raw1 = ArrayOutput::pull(sig1.export(SignatureEncoding::Raw).unwrap()).unwrap();

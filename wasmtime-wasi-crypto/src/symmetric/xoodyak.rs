@@ -165,8 +165,8 @@ impl SymmetricStateLike for XoodyakSymmetricState {
         Ok(())
     }
 
-    fn squeeze_unchecked(&mut self) -> CryptoResult<Vec<u8>> {
-        let mut out = vec![0u8; XOODYAK_AUTH_TAG_BYTES];
+    fn squeeze_unchecked(&mut self, out_len: usize) -> CryptoResult<Vec<u8>> {
+        let mut out = vec![0u8; out_len];
         self.xoodyak_state.squeeze(&mut out);
         Ok(out)
     }

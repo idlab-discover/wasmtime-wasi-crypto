@@ -190,8 +190,8 @@ mod tests {
         let state = open("SHA-256", None);
         state.absorb(b"data").unwrap();
         state.absorb(b"more_data").unwrap();
-        let out = state.squeeze().unwrap();
-        assert_eq!(out.len(), 32); // SHA-256 always produces 32 bytes
+        let out = state.squeeze(32).unwrap();
+        assert_eq!(out.len(), 32);
     }
 
     #[test]
@@ -199,7 +199,7 @@ mod tests {
         let digest = |data: &[u8]| {
             let state = open("SHA-256", None);
             state.absorb(data).unwrap();
-            state.squeeze().unwrap()
+            state.squeeze(32).unwrap()
         };
         assert_eq!(digest(b"hello"), digest(b"hello"));
         assert_ne!(digest(b"hello"), digest(b"world"));
@@ -308,7 +308,7 @@ mod tests {
 
         let expand_state = SymmetricState::open("HKDF-EXPAND/SHA-512", Some(&prk), None).unwrap();
         expand_state.absorb(b"info").unwrap();
-        let subkey = expand_state.squeeze().unwrap();
+        let subkey = expand_state.squeeze(64).unwrap();
         assert!(!subkey.is_empty());
 
         drop(ikm);
@@ -526,16 +526,16 @@ mod tests {
     fn hash_sha384_absorb_squeeze() {
         let state = open("SHA-384", None);
         state.absorb(b"data").unwrap();
-        let out = state.squeeze().unwrap();
-        assert_eq!(out.len(), 48, "SHA-384 always produces 48 bytes");
+        let out = state.squeeze(48).unwrap();
+        assert_eq!(out.len(), 48);
     }
 
     #[test]
     fn hash_sha512_absorb_squeeze() {
         let state = open("SHA-512", None);
         state.absorb(b"data").unwrap();
-        let out = state.squeeze().unwrap();
-        assert_eq!(out.len(), 64, "SHA-512 always produces 64 bytes");
+        let out = state.squeeze(64).unwrap();
+        assert_eq!(out.len(), 64);
     }
 
     #[test]
@@ -545,7 +545,7 @@ mod tests {
         // Plain SHA-512 truncated to 32 bytes would be ddaf35..., which must NOT appear.
         let state = open("SHA-512/256", None);
         state.absorb(b"abc").unwrap();
-        let out = state.squeeze().unwrap();
+        let out = state.squeeze(32).unwrap();
         assert_eq!(out.len(), 32);
         let expected = [
             0x53, 0x04, 0x8e, 0x26, 0x81, 0x94, 0x1e, 0xf9, 0x9b, 0x2e, 0x29, 0xb7, 0x6b, 0x4c,
@@ -573,12 +573,54 @@ mod tests {
         let state = open("SHA-256", None);
         state.absorb(b"data").unwrap();
         state.absorb(b"more_data").unwrap();
-        let out = state.squeeze().unwrap();
+        let out = state.squeeze(32).unwrap();
         let expected: [u8; 32] = [
             19, 196, 14, 236, 34, 84, 26, 21, 94, 23, 32, 16, 199, 253, 110, 246, 84, 228, 225, 56,
             160, 194, 9, 35, 249, 169, 16, 98, 162, 127, 87, 182,
         ];
         assert_eq!(out, expected);
+    }
+
+    #[test]
+    fn hash_squeeze_shorter_than_digest_truncates() {
+        let digest = |out_len: u32| {
+            let state = open("SHA-256", None);
+            state.absorb(b"data").unwrap();
+            state.squeeze(out_len).unwrap()
+        };
+        assert_eq!(digest(16), digest(32)[..16]);
+    }
+
+    #[test]
+    fn hash_squeeze_longer_than_digest_is_invalid_length() {
+        let state = open("SHA-256", None);
+        state.absorb(b"data").unwrap();
+        let result = state.squeeze(33);
+        assert!(
+            matches!(result, Err(CryptoErrno::InvalidLength)),
+            "got {result:?}"
+        );
+    }
+
+    #[test]
+    fn hkdf_expand_beyond_255_blocks_is_overflow() {
+        // RFC 5869 limits the output to 255 hash blocks: 255 * 32 bytes here.
+        let prk = import("HKDF-EXPAND/SHA-256", &[0x07; 32]);
+        let state = SymmetricState::open("HKDF-EXPAND/SHA-256", Some(&prk), None).unwrap();
+        state.absorb(b"info").unwrap();
+        assert_eq!(state.squeeze(255 * 32).unwrap().len(), 255 * 32);
+        let result = state.squeeze(255 * 32 + 1);
+        assert!(
+            matches!(result, Err(CryptoErrno::Overflow)),
+            "got {result:?}"
+        );
+    }
+
+    #[test]
+    fn xoodyak128_squeeze_returns_requested_length() {
+        let state = open("XOODYAK-128", None);
+        state.absorb(b"data").unwrap();
+        assert_eq!(state.squeeze(100).unwrap().len(), 100);
     }
 
     // ── HKDF: SHA-256 variant ─────────────────────────────────────────────────
@@ -592,11 +634,33 @@ mod tests {
 
         let expand_state = SymmetricState::open("HKDF-EXPAND/SHA-256", Some(&prk), None).unwrap();
         expand_state.absorb(b"info").unwrap();
-        let subkey = expand_state.squeeze().unwrap();
+        let subkey = expand_state.squeeze(32).unwrap();
         assert_eq!(subkey.len(), 32, "HKDF-EXPAND/SHA-256 OKM is 32 bytes");
 
         drop(ikm);
         drop(prk);
+    }
+
+    #[test]
+    fn hkdf_sha256_rfc5869_test_case_1() {
+        // RFC 5869, appendix A.1. The host takes the extract salt and the
+        // expand info from the absorbed data, and IKM and PRK from the key.
+        let ikm = import("HKDF-EXTRACT/SHA-256", &[0x0b; 22]);
+        let salt: Vec<u8> = (0x00..=0x0c).collect();
+        let info: Vec<u8> = (0xf0..=0xf9).collect();
+        let okm: [u8; 42] = [
+            0x3c, 0xb2, 0x5f, 0x25, 0xfa, 0xac, 0xd5, 0x7a, 0x90, 0x43, 0x4f, 0x64, 0xd0, 0x36,
+            0x2f, 0x2a, 0x2d, 0x2d, 0x0a, 0x90, 0xcf, 0x1a, 0x5a, 0x4c, 0x5d, 0xb0, 0x2d, 0x56,
+            0xec, 0xc4, 0xc5, 0xbf, 0x34, 0x00, 0x72, 0x08, 0xd5, 0xb8, 0x87, 0x18, 0x58, 0x65,
+        ];
+
+        let extract_state = SymmetricState::open("HKDF-EXTRACT/SHA-256", Some(&ikm), None).unwrap();
+        extract_state.absorb(&salt).unwrap();
+        let prk = extract_state.squeeze_key("HKDF-EXPAND/SHA-256").unwrap();
+
+        let expand_state = SymmetricState::open("HKDF-EXPAND/SHA-256", Some(&prk), None).unwrap();
+        expand_state.absorb(&info).unwrap();
+        assert_eq!(expand_state.squeeze(42).unwrap(), okm);
     }
 
     // ── AEAD: AES-128-GCM ─────────────────────────────────────────────────────
@@ -799,7 +863,7 @@ mod tests {
         let state = open("XOODYAK-128", None);
         state.absorb(b"data").unwrap();
         state.absorb(b"more_data").unwrap();
-        let out = state.squeeze().unwrap();
+        let out = state.squeeze(32).unwrap();
         assert!(!out.is_empty());
     }
 
@@ -839,21 +903,21 @@ mod tests {
         // Sender side
         let sender = SymmetricState::open("XOODYAK-128", Some(&key), None).unwrap();
         sender.absorb(b"data").unwrap();
-        let squeezed_sender1 = sender.squeeze().unwrap();
+        let squeezed_sender1 = sender.squeeze(32).unwrap();
         let ciphertext = sender.encrypt(msg).unwrap();
         sender.absorb(b"more_data").unwrap();
         sender.ratchet().unwrap();
-        let squeezed_sender2 = sender.squeeze().unwrap();
+        let squeezed_sender2 = sender.squeeze(32).unwrap();
 
         // Receiver side
         let receiver = SymmetricState::open("XOODYAK-128", Some(&key), None).unwrap();
         receiver.absorb(b"data").unwrap();
-        let squeezed_receiver1 = receiver.squeeze().unwrap();
+        let squeezed_receiver1 = receiver.squeeze(32).unwrap();
         let plaintext = receiver.decrypt(&ciphertext, msg.len() as u32).unwrap();
         assert_eq!(plaintext, msg);
         receiver.absorb(b"more_data").unwrap();
         receiver.ratchet().unwrap();
-        let squeezed_receiver2 = receiver.squeeze().unwrap();
+        let squeezed_receiver2 = receiver.squeeze(32).unwrap();
 
         assert_eq!(
             squeezed_sender1, squeezed_receiver1,

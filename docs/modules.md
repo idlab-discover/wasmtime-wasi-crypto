@@ -84,7 +84,11 @@ Each is an enum over the ECDSA, EdDSA and RSA implementations. A key's family is
 
 ### Options (`signature-options` / `SignatureOptions`)
 
-No options are currently supported. All `set` / `set-u64` calls return `UnsupportedOption`.
+| Option name | Type      | Set via |
+| ----------- | --------- | ------- |
+| `context`   | `Vec<u8>` | `set`   |
+
+No supported algorithm has a context, so `signature-state.open`, `signature-verification-state.open` and `signature-keypair.generate` refuse options with a context, even an empty one, with `UnsupportedOption` (`SignatureOptions::ensure_no_context`) -> mirrors WITX reference impl. Any other option name, and every `set-u64`, returns `UnsupportedOption`.
 
 ### Known gaps
 
@@ -171,9 +175,9 @@ Each test component declares a world that imports only the interfaces it tests, 
 | -------------------- | ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `common`             | `wasi-crypto-common`          | Covered | `array-output` `len` and `pull`; also imports `symmetric`, because only a family interface can produce an `array-output`                                                                                                                                   |
 | `secrets-manager`    | `wasi-crypto-secrets-manager` | Partial | `open` must return `UnsupportedFeature`; the `invalidate` scenarios only run once a secrets manager exists                                                                                                                                                 |
-| `symmetric`          | `wasi-crypto-symmetric`       | Partial | options, keys, AEAD, hash, MAC, HKDF covered                                                                                                                                                                                                               |
+| `symmetric`          | `wasi-crypto-symmetric`       | Partial | options, keys, AEAD, hash, MAC, HKDF covered; `squeeze` lengths: truncated digest, `InvalidLength`, HKDF `Overflow`, RFC 5869 vector                                                                                                                       |
 | `symmetric-managed`  | `wasi-crypto-symmetric`       | Partial | `id` of an unmanaged key returns `UnsupportedFeature`; the other managed-key scenarios only run once a secrets manager exists                                                                                                                              |
-| `signatures`         | `wasi-crypto-signatures`      | Partial | options; Ed25519, ECDSA P256/K256/P384, RSA PKCS1/PSS covered; key import/export round trips and errors; `signature-secretkey.import` expects `NotImplemented`                                                                                             |
+| `signatures`         | `wasi-crypto-signatures`      | Partial | options (a context is refused); Ed25519, ECDSA P256/K256/P384, RSA PKCS1/PSS covered; key import/export round trips and errors; `signature-secretkey.import` expects `NotImplemented`                                                                                             |
 | `signatures-managed` | `wasi-crypto-signatures`      | Partial | the managed-keypair scenario only runs once a secrets manager exists                                                                                                                                                                                       |
 | `kx`                 | `wasi-crypto-kx`              | Partial | options; X25519 DH, key round-trips, low-order point rejection; ML-KEM and X-Wing encapsulation and key round-trips; `IncompatibleKeys` for mismatched algorithms in `dh` and `from-pk-and-sk`; `kx-keypair.import` and `from-pk-and-sk` not implemented   |
 | `kx-managed`         | /                             | Missing | not yet written                                                                                                                                                                                                                                            |

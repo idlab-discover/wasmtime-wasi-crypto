@@ -144,9 +144,9 @@ impl HostSymmetricState for crate::crypto::WasiCryptoCtxView<'_> {
         Ok(())
     }
 
-    fn squeeze(&mut self, self_: Resource<SymmetricState>) -> CryptoResult<Vec<u8>> {
+    fn squeeze(&mut self, self_: Resource<SymmetricState>, out_len: u32) -> CryptoResult<Vec<u8>> {
         let symmetric_state = self.table.get(&self_)?;
-        symmetric_state.locked(|mut state| state.squeeze_unchecked())
+        symmetric_state.locked(|mut state| state.squeeze(out_len as usize))
     }
 
     fn squeeze_tag(

@@ -243,8 +243,16 @@ impl HostSignature for crate::crypto::WasiCryptoCtxView<'_> {
 }
 
 impl HostSignatureState for crate::crypto::WasiCryptoCtxView<'_> {
-    fn open(&mut self, kp: Resource<SignatureKeypair>) -> CryptoResult<Resource<SignatureState>> {
-        SignatureState::open(self.table, kp)
+    fn open(
+        &mut self,
+        kp: Resource<SignatureKeypair>,
+        options: Option<Resource<SignatureOptions>>,
+    ) -> CryptoResult<Resource<SignatureState>> {
+        let options = match options {
+            None => None,
+            Some(options_handle) => Some(self.table.get(&options_handle)?.clone()),
+        };
+        SignatureState::open(self.table, kp, options.as_ref())
     }
 
     fn update(&mut self, self_: Resource<SignatureState>, input: Vec<u8>) -> CryptoResult<()> {
@@ -270,8 +278,13 @@ impl HostSignatureVerificationState for crate::crypto::WasiCryptoCtxView<'_> {
     fn open(
         &mut self,
         pk: Resource<SignaturePublickey>,
+        options: Option<Resource<SignatureOptions>>,
     ) -> CryptoResult<Resource<SignatureVerificationState>> {
-        SignatureVerificationState::open(self.table, pk)
+        let options = match options {
+            None => None,
+            Some(options_handle) => Some(self.table.get(&options_handle)?.clone()),
+        };
+        SignatureVerificationState::open(self.table, pk, options.as_ref())
     }
 
     fn update(

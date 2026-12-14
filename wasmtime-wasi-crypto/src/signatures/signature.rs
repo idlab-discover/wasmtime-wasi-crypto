@@ -9,7 +9,7 @@ use crate::{
     bindings::wasi::crypto::signatures::{SignatureKeypair, SignaturePublickey},
     error::CryptoResult,
     signatures::{
-        SignatureAlgorithm, SignatureAlgorithmFamily,
+        SignatureAlgorithm, SignatureAlgorithmFamily, SignatureOptions,
         ecdsa::{EcdsaSignature, EcdsaSignatureState, EcdsaSignatureVerificationState},
         eddsa::{EddsaSignature, EddsaSignatureState, EddsaSignatureVerificationState},
         keypair::SignatureKeyPair,
@@ -102,7 +102,12 @@ impl SignatureState {
     pub(crate) fn open(
         table: &mut ResourceTable,
         kp: Resource<SignatureKeypair>,
+        options: Option<&SignatureOptions>,
     ) -> CryptoResult<Resource<SignatureState>> {
+        // None of the supported algorithms has a context.
+        if let Some(options) = options {
+            options.ensure_no_context()?;
+        }
         let kp = table.get(&kp)?.clone();
         let signature_state = match kp {
             SignatureKeyPair::Ecdsa(kp) => {
@@ -155,7 +160,12 @@ impl SignatureVerificationState {
     pub(crate) fn open(
         table: &mut ResourceTable,
         pk: Resource<SignaturePublickey>,
+        options: Option<&SignatureOptions>,
     ) -> CryptoResult<Resource<SignatureVerificationState>> {
+        // None of the supported algorithms has a context.
+        if let Some(options) = options {
+            options.ensure_no_context()?;
+        }
         let pk = table.get(&pk)?.clone();
         let signature_verification_state = match pk {
             SignaturePublicKey::Ecdsa(pk) => {
