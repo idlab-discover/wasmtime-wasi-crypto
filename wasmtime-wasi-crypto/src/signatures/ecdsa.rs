@@ -264,7 +264,10 @@ impl SignatureStateLike for EcdsaSignatureState {
     }
 
     fn sign(&mut self) -> CryptoResult<Signature> {
-        let mut rng = SecureRandom::new();
+        // `sign_prehash_with_rng` hedges the RFC 6979 nonce with random bytes (RFC 6979
+        // section 3.6), as `docs/wasi-crypto.md` "Signatures" recommends. It fails only if
+        // the RNG does, so its errors are `rng_error`. `SecureRandom` would panic instead.
+        let mut rng = getrandom::SysRng;
         let encoded_signature = match self.kp.ctx.as_ref() {
             EcdsaSigningKeyVariant::P256(x) => {
                 let prehash = match &self.h {
@@ -273,7 +276,7 @@ impl SignatureStateLike for EcdsaSignatureState {
                 };
                 let sig: ecdsa_p256::Signature = x
                     .sign_prehash_with_rng(&mut rng, &prehash)
-                    .map_err(|_| CryptoErrno::AlgorithmFailure)?;
+                    .map_err(|_| CryptoErrno::RngError)?;
                 sig.to_vec()
             }
             EcdsaSigningKeyVariant::K256(x) => {
@@ -283,7 +286,7 @@ impl SignatureStateLike for EcdsaSignatureState {
                 };
                 let sig: ecdsa_k256::Signature = x
                     .sign_prehash_with_rng(&mut rng, &prehash)
-                    .map_err(|_| CryptoErrno::AlgorithmFailure)?;
+                    .map_err(|_| CryptoErrno::RngError)?;
                 sig.to_vec()
             }
             EcdsaSigningKeyVariant::P384(x) => {
@@ -293,7 +296,7 @@ impl SignatureStateLike for EcdsaSignatureState {
                 };
                 let sig: ecdsa_p384::Signature = x
                     .sign_prehash_with_rng(&mut rng, &prehash)
-                    .map_err(|_| CryptoErrno::AlgorithmFailure)?;
+                    .map_err(|_| CryptoErrno::RngError)?;
                 sig.to_vec()
             }
         };

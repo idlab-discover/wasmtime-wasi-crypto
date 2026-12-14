@@ -157,9 +157,9 @@ mod tests {
     }
 
     #[test]
-    fn ed25519_sign_twice_returns_same_signature() {
+    fn ed25519_sign_twice_returns_valid_signatures() {
         // Calling sign() twice on the same state (without any update in between)
-        // must succeed and return the same bytes — the state is not invalidated.
+        // must succeed — the state is not invalidated.
         let (kp, pk) = generate_kp("Ed25519");
         let state = SignatureState::open(&kp, None).unwrap();
 
@@ -172,10 +172,10 @@ mod tests {
         let raw2 = ArrayOutput::pull(sig2.export(SignatureEncoding::Raw).unwrap()).unwrap();
         drop(sig2);
 
-        // Ed25519 is deterministic; both calls must return identical bytes.
-        assert_eq!(raw1, raw2);
-        // And the signature must verify against the original message.
+        // Signatures may be randomized, so the bytes may differ, but both must
+        // verify against the original message.
         verify_raw(&pk, b"message", "Ed25519", &raw1, SignatureEncoding::Raw).unwrap();
+        verify_raw(&pk, b"message", "Ed25519", &raw2, SignatureEncoding::Raw).unwrap();
 
         drop(state);
         drop(kp);
@@ -575,6 +575,24 @@ mod tests {
                     "{alg} signature relabeled as {lookalike_alg}: got {result:?}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn signing_uses_fresh_randomness() {
+        // Host-specific: the spec lets a host sign deterministically, so a guest must
+        // not rely on this. This host hedges ECDSA and Ed25519, and RSA-PSS must use
+        // a fresh salt (`docs/wasi-crypto.md`, "Signatures").
+        for alg in ["Ed25519", "ECDSA_P256_SHA256", "RSA_PSS_2048_SHA256"] {
+            let (kp, pk) = generate_kp(alg);
+            let raw1 = sign(&kp, b"test");
+            let raw2 = sign(&kp, b"test");
+            assert_ne!(
+                raw1, raw2,
+                "{alg}: two signatures of the same input are equal"
+            );
+            verify_raw(&pk, b"test", alg, &raw1, SignatureEncoding::Raw).unwrap();
+            verify_raw(&pk, b"test", alg, &raw2, SignatureEncoding::Raw).unwrap();
         }
     }
 

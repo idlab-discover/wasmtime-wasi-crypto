@@ -94,6 +94,8 @@ No supported algorithm has a context, so `signature-state.open`, `signature-veri
 
 - The optional `signatures-managed` functions return `UnsupportedFeature` -> mirrors WITX reference impl.
 - `signature-keypair.from-pk-and-sk` validates algorithm compatibility but always returns `NotImplemented` (`SignatureKeyPair::from_pk_and_sk`).
+- An Ed25519 `signature-state` returns `UnsupportedFeature` for `update` after `sign`, although the spec allows signing the extended transcript again.
+- If the OS random number generator fails, RSA signing aborts the process inside BoringSSL instead of returning `RngError`.
 
 ---
 
@@ -177,7 +179,7 @@ Each test component declares a world that imports only the interfaces it tests, 
 | `secrets-manager`    | `wasi-crypto-secrets-manager` | Partial | `open` must return `UnsupportedFeature`; the `invalidate` scenarios only run once a secrets manager exists                                                                                                                                                 |
 | `symmetric`          | `wasi-crypto-symmetric`       | Partial | options, keys, AEAD, hash, MAC, HKDF covered; `squeeze` lengths: truncated digest, `InvalidLength`, HKDF `Overflow`, RFC 5869 vector                                                                                                                       |
 | `symmetric-managed`  | `wasi-crypto-symmetric`       | Partial | `id` of an unmanaged key returns `UnsupportedFeature`; the other managed-key scenarios only run once a secrets manager exists                                                                                                                              |
-| `signatures`         | `wasi-crypto-signatures`      | Partial | options (a context is refused); Ed25519, ECDSA P256/K256/P384, RSA PKCS1/PSS covered; `VerificationFailed` vs `InvalidSignature`; key import/export round trips and errors; `signature-secretkey.import` expects `NotImplemented`                                                                                             |
+| `signatures`         | `wasi-crypto-signatures`      | Partial | options (a context is refused); Ed25519, ECDSA P256/K256/P384, RSA PKCS1/PSS covered; `VerificationFailed` vs `InvalidSignature`; fresh signing randomness; key import/export round trips and errors; `signature-secretkey.import` expects `NotImplemented`                                                                                             |
 | `signatures-managed` | `wasi-crypto-signatures`      | Partial | the managed-keypair scenario only runs once a secrets manager exists                                                                                                                                                                                       |
 | `kx`                 | `wasi-crypto-kx`              | Partial | options; X25519 DH, key round-trips, low-order point rejection; ML-KEM and X-Wing encapsulation and key round-trips; `IncompatibleKeys` for mismatched algorithms in `dh` and `from-pk-and-sk`; `kx-keypair.import` and `from-pk-and-sk` not implemented   |
 | `kx-managed`         | /                             | Missing | not yet written                                                                                                                                                                                                                                            |

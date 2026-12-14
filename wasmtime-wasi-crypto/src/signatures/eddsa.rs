@@ -1,6 +1,7 @@
 use crate::{
     bindings::wasi::crypto::common::{CryptoErrno, KeypairEncoding, PublickeyEncoding},
     error::CryptoResult,
+    rand::SecureRandom,
     signatures::{
         SignatureAlgorithm, SignatureOptions,
         signature::{Signature, SignatureLike, SignatureStateLike, SignatureVerificationStateLike},
@@ -111,16 +112,23 @@ impl SignatureLike for EddsaSignature {
 
 pub struct EddsaSignatureState {
     pub kp: EddsaSignatureKeyPair,
-    pub st: ed25519_compact::SigningState,
+    // The message is buffered, as in `EddsaSignatureVerificationState`, because a
+    // hedged Ed25519 nonce depends on the whole message. The streaming
+    // `ed25519_compact::SigningState` derives its nonce from the key and random
+    // noise only, which is neither RFC 8032 nor the hedged construction that
+    // `docs/wasi-crypto.md` "Signatures" requires.
+    pub input: Vec<u8>,
+    // TODO: lift this guard. It prevented reusing the streaming nonce for a longer
+    // message. With the nonce derived from the whole buffered message, signing again
+    // after more updates is safe, as `docs/wasi-crypto.md` allows.
     pub signed: bool,
 }
 
 impl EddsaSignatureState {
     pub fn new(kp: EddsaSignatureKeyPair) -> Self {
-        let st = kp.ctx.sk.sign_incremental(Default::default());
         EddsaSignatureState {
             kp,
-            st,
+            input: vec![],
             signed: false,
         }
     }
@@ -131,12 +139,17 @@ impl SignatureStateLike for EddsaSignatureState {
         if self.signed {
             return Err(CryptoErrno::UnsupportedFeature.into());
         }
-        self.st.absorb(input);
+        self.input.extend_from_slice(input);
         Ok(())
     }
 
     fn sign(&mut self) -> CryptoResult<Signature> {
-        let signature_u8 = self.st.sign().to_vec();
+        // With noise, the nonce is H(noise || key || message): a hedged RFC 8032
+        // signature, verified like any other Ed25519 signature.
+        let mut noise = [0u8; ed25519_compact::Noise::BYTES];
+        SecureRandom::new().fill(&mut noise)?;
+        let noise = ed25519_compact::Noise::new(noise);
+        let signature_u8 = self.kp.ctx.sk.sign(&self.input, Some(noise)).to_vec();
         self.signed = true;
         let signature = EddsaSignature::new(signature_u8);
         Ok(Signature::new(self.kp.alg, Box::new(signature)))

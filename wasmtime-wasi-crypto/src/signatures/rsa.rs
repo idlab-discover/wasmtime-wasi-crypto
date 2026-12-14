@@ -287,6 +287,10 @@ impl SignatureStateLike for RsaSignatureState<'_> {
     }
 
     fn sign(&mut self) -> CryptoResult<Signature> {
+        // For PSS, BoringSSL draws a fresh salt as long as the digest for every
+        // signature, as `docs/wasi-crypto.md` "Signatures" requires.
+        // TODO: return `rng_error` when the OS RNG fails. BoringSSL calls `abort()`
+        // instead (`CRYPTO_sysrand`), which no error mapping here can catch.
         let signature = self
             .signer
             .sign_to_vec()
