@@ -22,6 +22,7 @@ use wasmtime_wasi::ResourceTable;
 
 #[derive(Clone)]
 pub struct Signature {
+    pub(crate) alg: SignatureAlgorithm,
     inner: Arc<Mutex<Box<dyn SignatureLike>>>,
 }
 
@@ -38,8 +39,9 @@ impl PartialEq for Signature {
 impl Eq for Signature {}
 
 impl Signature {
-    pub fn new(signature_like: Box<dyn SignatureLike>) -> Self {
+    pub fn new(alg: SignatureAlgorithm, signature_like: Box<dyn SignatureLike>) -> Self {
         Signature {
+            alg,
             inner: Arc::new(Mutex::new(signature_like)),
         }
     }
@@ -47,13 +49,13 @@ impl Signature {
     pub fn from_raw(alg: SignatureAlgorithm, encoded: &[u8]) -> CryptoResult<Self> {
         let signature = match alg.family() {
             SignatureAlgorithmFamily::ECDSA => {
-                Signature::new(Box::new(EcdsaSignature::from_raw(alg, encoded)?))
+                Signature::new(alg, Box::new(EcdsaSignature::from_raw(alg, encoded)?))
             }
             SignatureAlgorithmFamily::EdDSA => {
-                Signature::new(Box::new(EddsaSignature::from_raw(alg, encoded)?))
+                Signature::new(alg, Box::new(EddsaSignature::from_raw(alg, encoded)?))
             }
             SignatureAlgorithmFamily::RSA => {
-                Signature::new(Box::new(RsaSignature::from_raw(alg, encoded)?))
+                Signature::new(alg, Box::new(RsaSignature::from_raw(alg, encoded)?))
             }
         };
         Ok(signature)
@@ -136,12 +138,17 @@ pub enum SignatureEncoding {
 
 #[derive(Clone)]
 pub struct SignatureVerificationState {
+    pub(crate) alg: SignatureAlgorithm,
     inner: Arc<Mutex<Box<dyn SignatureVerificationStateLike>>>,
 }
 
 impl SignatureVerificationState {
-    fn new(signature_verification_state_like: Box<dyn SignatureVerificationStateLike>) -> Self {
+    fn new(
+        alg: SignatureAlgorithm,
+        signature_verification_state_like: Box<dyn SignatureVerificationStateLike>,
+    ) -> Self {
         SignatureVerificationState {
+            alg,
             inner: Arc::new(Mutex::new(signature_verification_state_like)),
         }
     }
@@ -167,16 +174,20 @@ impl SignatureVerificationState {
             options.ensure_no_context()?;
         }
         let pk = table.get(&pk)?.clone();
+        let alg = pk.alg();
         let signature_verification_state = match pk {
-            SignaturePublicKey::Ecdsa(pk) => {
-                SignatureVerificationState::new(Box::new(EcdsaSignatureVerificationState::new(pk)))
-            }
-            SignaturePublicKey::Eddsa(pk) => {
-                SignatureVerificationState::new(Box::new(EddsaSignatureVerificationState::new(pk)))
-            }
-            SignaturePublicKey::Rsa(pk) => {
-                SignatureVerificationState::new(Box::new(RsaSignatureVerificationState::new(pk)))
-            }
+            SignaturePublicKey::Ecdsa(pk) => SignatureVerificationState::new(
+                alg,
+                Box::new(EcdsaSignatureVerificationState::new(pk)),
+            ),
+            SignaturePublicKey::Eddsa(pk) => SignatureVerificationState::new(
+                alg,
+                Box::new(EddsaSignatureVerificationState::new(pk)),
+            ),
+            SignaturePublicKey::Rsa(pk) => SignatureVerificationState::new(
+                alg,
+                Box::new(RsaSignatureVerificationState::new(pk)),
+            ),
         };
         let handle = table.push(signature_verification_state)?;
         Ok(handle)

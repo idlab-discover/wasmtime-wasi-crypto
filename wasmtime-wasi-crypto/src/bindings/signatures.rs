@@ -304,6 +304,10 @@ impl HostSignatureVerificationState for crate::crypto::WasiCryptoCtxView<'_> {
     ) -> CryptoResult<()> {
         let state = self.table.get(&self_)?;
         let signature = self.table.get(&signature)?;
+        // A signature made for another algorithm is refused, even if its bytes would verify with this key.
+        if signature.alg != state.alg {
+            return Err(CryptoErrno::InvalidSignature.into());
+        }
         state.locked(|state| state.verify(signature))?;
         Ok(())
     }

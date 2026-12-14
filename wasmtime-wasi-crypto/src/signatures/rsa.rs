@@ -307,7 +307,7 @@ impl SignatureStateLike for RsaSignatureState<'_> {
         self.signer = new_signer;
 
         let signature = RsaSignature::new(signature);
-        Ok(Signature::new(Box::new(signature)))
+        Ok(Signature::new(self.alg, Box::new(signature)))
     }
 }
 
@@ -347,9 +347,9 @@ impl SignatureVerificationStateLike for RsaSignatureVerificationState<'_> {
         if !self
             .verifier
             .verify(signature.as_ref())
-            .map_err(|_| CryptoErrno::InvalidSignature)?
+            .map_err(|_| CryptoErrno::VerificationFailed)?
         {
-            return Err(CryptoErrno::InvalidSignature.into());
+            return Err(CryptoErrno::VerificationFailed.into());
         }
         Ok(())
     }

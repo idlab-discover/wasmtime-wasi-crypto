@@ -139,7 +139,7 @@ impl SignatureStateLike for EddsaSignatureState {
         let signature_u8 = self.st.sign().to_vec();
         self.signed = true;
         let signature = EddsaSignature::new(signature_u8);
-        Ok(Signature::new(Box::new(signature)))
+        Ok(Signature::new(self.kp.alg, Box::new(signature)))
     }
 }
 
@@ -179,7 +179,7 @@ impl SignatureVerificationStateLike for EddsaSignatureVerificationState {
                 &ed25519_compact::Signature::from_slice(&signature_u8)
                     .map_err(|_| CryptoErrno::InvalidSignature)?,
             )
-            .map_err(|_| CryptoErrno::InvalidSignature)?;
+            .map_err(|_| CryptoErrno::VerificationFailed)?;
         Ok(())
     }
 }

@@ -298,7 +298,7 @@ impl SignatureStateLike for EcdsaSignatureState {
             }
         };
         let signature = EcdsaSignature::new(encoded_signature);
-        Ok(Signature::new(Box::new(signature)))
+        Ok(Signature::new(self.kp.alg, Box::new(signature)))
     }
 }
 
@@ -366,7 +366,7 @@ impl SignatureVerificationStateLike for EcdsaSignatureVerificationState {
                 x.verify_prehash(&prehash, &ecdsa_signature)
             }
         }
-        .map_err(|_| CryptoErrno::InvalidSignature)?;
+        .map_err(|_| CryptoErrno::VerificationFailed)?;
         Ok(())
     }
 }

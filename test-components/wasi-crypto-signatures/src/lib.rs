@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn ed25519_wrong_message_returns_invalid_signature() {
+    fn ed25519_wrong_message_returns_verification_failed() {
         let (kp, pk) = generate_kp("Ed25519");
         let raw_sig = sign(&kp, b"correct message");
         match verify_raw(
@@ -148,7 +148,7 @@ mod tests {
             &raw_sig,
             SignatureEncoding::Raw,
         ) {
-            Err(CryptoErrno::InvalidSignature) => {}
+            Err(CryptoErrno::VerificationFailed) => {}
             Ok(()) => panic!("wrong message should not verify"),
             Err(e) => panic!("unexpected error: {e:?}"),
         }
@@ -479,7 +479,7 @@ mod tests {
     }
 
     #[test]
-    fn ecdsa_p384_wrong_message_returns_invalid_signature() {
+    fn ecdsa_p384_wrong_message_returns_verification_failed() {
         let (kp, pk) = generate_kp("ECDSA_P384_SHA384");
         let raw_sig = sign(&kp, b"correct");
         match verify_raw(
@@ -489,7 +489,7 @@ mod tests {
             &raw_sig,
             SignatureEncoding::Raw,
         ) {
-            Err(CryptoErrno::InvalidSignature) => {}
+            Err(CryptoErrno::VerificationFailed) => {}
             Ok(()) => panic!("wrong message should not verify"),
             Err(e) => panic!("unexpected error: {e:?}"),
         }
@@ -498,7 +498,7 @@ mod tests {
     }
 
     #[test]
-    fn ecdsa_k256_wrong_message_returns_invalid_signature() {
+    fn ecdsa_k256_wrong_message_returns_verification_failed() {
         let (kp, pk) = generate_kp("ECDSA_K256_SHA256");
         let raw_sig = sign(&kp, b"correct");
         match verify_raw(
@@ -508,12 +508,74 @@ mod tests {
             &raw_sig,
             SignatureEncoding::Raw,
         ) {
-            Err(CryptoErrno::InvalidSignature) => {}
+            Err(CryptoErrno::VerificationFailed) => {}
             Ok(()) => panic!("wrong message should not verify"),
             Err(e) => panic!("unexpected error: {e:?}"),
         }
         drop(kp);
         drop(pk);
+    }
+
+    #[test]
+    fn verification_errors() {
+        // Port of the WITX reference test_signatures_verification_errors.
+        let sign = |alg: &str| {
+            let (kp, pk) = generate_kp(alg);
+            let state = SignatureState::open(&kp, None).unwrap();
+            state.update(b"test").unwrap();
+            (pk, state.sign().unwrap())
+        };
+        let verify = |pk: &SignaturePublickey, msg: &[u8], signature: &Signature| {
+            let state = SignatureVerificationState::open(pk, None).unwrap();
+            state.update(msg).unwrap();
+            state.verify(signature)
+        };
+
+        // Each algorithm comes with one whose signatures have the same size, if there is one.
+        for (alg, lookalike_alg) in [
+            ("Ed25519", None),
+            ("ECDSA_P256_SHA256", Some("ECDSA_K256_SHA256")),
+            ("RSA_PSS_2048_SHA256", Some("RSA_PKCS1_2048_SHA256")),
+        ] {
+            let (pk, signature) = sign(alg);
+            verify(&pk, b"test", &signature).unwrap();
+            let result = verify(&pk, b"another message", &signature);
+            assert!(
+                matches!(result, Err(CryptoErrno::VerificationFailed)),
+                "{alg}, another message: got {result:?}"
+            );
+
+            // A signature that can't be valid for any message is not a mere verification failure.
+            let result = Signature::import(alg, b"too short", SignatureEncoding::Raw).map(drop);
+            assert!(
+                matches!(result, Err(CryptoErrno::InvalidSignature)),
+                "{alg}, import too short: got {result:?}"
+            );
+            let other_alg = if alg == "Ed25519" {
+                "ECDSA_P256_SHA256"
+            } else {
+                "Ed25519"
+            };
+            let (_, other_signature) = sign(other_alg);
+            let result = verify(&pk, b"test", &other_signature);
+            assert!(
+                matches!(result, Err(CryptoErrno::InvalidSignature)),
+                "{alg}, {other_alg} signature: got {result:?}"
+            );
+
+            // The same goes for a good signature imported as another algorithm, even though its bytes would verify.
+            if let Some(lookalike_alg) = lookalike_alg {
+                let raw =
+                    ArrayOutput::pull(signature.export(SignatureEncoding::Raw).unwrap()).unwrap();
+                let relabeled =
+                    Signature::import(lookalike_alg, &raw, SignatureEncoding::Raw).unwrap();
+                let result = verify(&pk, b"test", &relabeled);
+                assert!(
+                    matches!(result, Err(CryptoErrno::InvalidSignature)),
+                    "{alg} signature relabeled as {lookalike_alg}: got {result:?}"
+                );
+            }
+        }
     }
 
     // ── RSA PKCS#1 additional variants ───────────────────────────────────────
