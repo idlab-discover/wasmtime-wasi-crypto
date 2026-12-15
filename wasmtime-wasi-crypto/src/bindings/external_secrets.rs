@@ -16,9 +16,10 @@ impl Host for crate::crypto::WasiCryptoCtxView<'_> {
     fn replace(
         &mut self,
         secrets_manager: wasmtime::component::Resource<SecretsManager>,
+        secret_id: SecretId,
         secret: Vec<u8>,
         expiration: Timestamp,
-    ) -> CryptoResult<(SecretId, Version)> {
+    ) -> CryptoResult<Version> {
         Err(CryptoErrno::UnsupportedFeature.into())
     }
 
