@@ -8,7 +8,6 @@ Each crate declares its own world (inline WIT passed to `wit_bindgen::generate!`
 
 ```sh
 # From anywhere within the workspace:
-cargo test -p wasi-crypto-common --target wasm32-wasip2
 cargo test -p wasi-crypto-secrets-manager --target wasm32-wasip2
 cargo test -p wasi-crypto-symmetric --target wasm32-wasip2
 cargo test -p wasi-crypto-signatures --target wasm32-wasip2
@@ -34,7 +33,6 @@ Optional features (secrets manager, managed keys) always return `UnsupportedFeat
 
 | Interface                          | Crate                         | Status          |
 | ---------------------------------- | ----------------------------- | --------------- |
-| `common`                           | `wasi-crypto-common`          | Covered         |
 | `secrets-manager`                  | `wasi-crypto-secrets-manager` | Partial         |
 | `symmetric`, `symmetric-managed`   | `wasi-crypto-symmetric`       | Partial         |
 | `signatures`, `signatures-managed` | `wasi-crypto-signatures`      | Partial         |

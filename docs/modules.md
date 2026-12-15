@@ -143,13 +143,7 @@ All `set` / `set-u64` calls return `UnsupportedOption`.
 
 **WIT interface:** `common`
 
-Implements `array-output`. The interface also declares the types shared by several families (`crypto-errno`, the key encodings, `version`, ...).
-
-### `array-output`
-
-`ArrayOutput` is a `Cursor<Vec<u8>>` wrapper. On drop it calls `zeroize()` on the inner buffer via the [`zeroize`](https://docs.rs/zeroize/latest/zeroize/) crate.
-
-`array-output.pull` (WIT) calls `array_output_value.len()` to determine the exact byte count, pre-allocates `vec![0u8; len]`, then passes that buffer to `ArrayOutput::pull`. `pull` checks `buf.len() >= data.len()` before copying, so the Overflow path is never hit for a correctly-sized buffer.
+Declares the types shared by several families (`crypto-errno`, the key encodings, `version`, ...). It has no resources or functions, so the binding only converts host errors into a `crypto-errno`.
 
 ---
 
@@ -175,7 +169,6 @@ Each test component declares a world that imports only the interfaces it tests, 
 
 | Interface            | Test component                | Status  | Notes                                                                                                                                                                                                                                                      |
 | -------------------- | ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `common`             | `wasi-crypto-common`          | Covered | `array-output` `len` and `pull`; also imports `symmetric`, because only a family interface can produce an `array-output`                                                                                                                                   |
 | `secrets-manager`    | `wasi-crypto-secrets-manager` | Partial | `open` must return `UnsupportedFeature`; the `invalidate` scenarios only run once a secrets manager exists                                                                                                                                                 |
 | `symmetric`          | `wasi-crypto-symmetric`       | Partial | options, keys, AEAD, hash, MAC, HKDF covered; `squeeze` lengths: truncated digest, `InvalidLength`, HKDF `Overflow`, RFC 5869 vector                                                                                                                       |
 | `symmetric-managed`  | `wasi-crypto-symmetric`       | Partial | `id` of an unmanaged key returns `UnsupportedFeature`; the other managed-key scenarios only run once a secrets manager exists                                                                                                                              |

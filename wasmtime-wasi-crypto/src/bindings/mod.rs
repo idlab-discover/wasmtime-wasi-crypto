@@ -15,7 +15,6 @@ wasmtime::component::bindgen!(
     // to return traps from generated functions.
     imports: { default: trappable },
     with : {
-            "wasi:crypto/common.array-output": crate::array_output::ArrayOutput,
             "wasi:crypto/symmetric.symmetric-options": crate::symmetric::SymmetricOptions,
             "wasi:crypto/symmetric.symmetric-key": crate::symmetric::SymmetricKey,
             "wasi:crypto/symmetric.symmetric-state": crate::symmetric::SymmetricState,

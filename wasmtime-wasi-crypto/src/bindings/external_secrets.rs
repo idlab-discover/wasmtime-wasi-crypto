@@ -1,4 +1,4 @@
-use crate::bindings::wasi::crypto::common::{ArrayOutput, CryptoErrno, Timestamp, Version};
+use crate::bindings::wasi::crypto::common::{CryptoErrno, Timestamp, Version};
 use crate::bindings::wasi::crypto::external_secrets::{Host, SecretId};
 use crate::bindings::wasi::crypto::secrets_manager::SecretsManager;
 use crate::error::CryptoResult;
@@ -28,7 +28,7 @@ impl Host for crate::crypto::WasiCryptoCtxView<'_> {
         secrets_manager: wasmtime::component::Resource<SecretsManager>,
         secret_id: SecretId,
         secret_version: Version,
-    ) -> CryptoResult<wasmtime::component::Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         Err(CryptoErrno::UnsupportedFeature.into())
     }
 
@@ -46,7 +46,7 @@ impl Host for crate::crypto::WasiCryptoCtxView<'_> {
         secrets_manager: wasmtime::component::Resource<SecretsManager>,
         secret: Vec<u8>,
         expiration: Timestamp,
-    ) -> CryptoResult<wasmtime::component::Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         Err(CryptoErrno::UnsupportedFeature.into())
     }
 
@@ -54,7 +54,7 @@ impl Host for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         secrets_manager: wasmtime::component::Resource<SecretsManager>,
         encrypted_secret: Vec<u8>,
-    ) -> CryptoResult<wasmtime::component::Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         Err(CryptoErrno::UnsupportedFeature.into())
     }
 }

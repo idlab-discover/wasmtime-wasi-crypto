@@ -1,5 +1,5 @@
 use crate::bindings::wasi::crypto::common::{
-    ArrayOutput, CryptoErrno, KeypairEncoding, PublickeyEncoding, SecretkeyEncoding,
+    CryptoErrno, KeypairEncoding, PublickeyEncoding, SecretkeyEncoding,
 };
 use crate::bindings::wasi::crypto::signatures::{
     Host, HostSignature, HostSignatureKeypair, HostSignatureOptions, HostSignaturePublickey,
@@ -99,11 +99,9 @@ impl HostSignatureKeypair for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         self_: Resource<SignatureKeypair>,
         encoding: KeypairEncoding,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let kp = self.table.get(&self_)?;
-        let encoded = kp.export(encoding)?;
-        let array_output_handle = ArrayOutput::register(self.table, encoded)?;
-        Ok(array_output_handle)
+        kp.export(encoding)
     }
 
     fn publickey(
@@ -160,11 +158,9 @@ impl HostSignaturePublickey for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         self_: Resource<SignaturePublickey>,
         encoding: PublickeyEncoding,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let pk = self.table.get(&self_)?;
-        let encoded = pk.export(encoding)?;
-        let array_output_handle = ArrayOutput::register(self.table, encoded)?;
-        Ok(array_output_handle)
+        pk.export(encoding)
     }
 
     fn verify(&mut self, self_: Resource<SignaturePublickey>) -> CryptoResult<()> {
@@ -195,11 +191,9 @@ impl HostSignatureSecretkey for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         self_: Resource<SignatureSecretkey>,
         encoding: SecretkeyEncoding,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let sk = self.table.get(&self_)?;
-        let encoded = sk.export(encoding)?;
-        let array_output_handle = ArrayOutput::register(self.table, encoded)?;
-        Ok(array_output_handle)
+        sk.export(encoding)
     }
 
     fn drop(&mut self, rep: Resource<SignatureSecretkey>) -> wasmtime::Result<()> {
@@ -229,11 +223,9 @@ impl HostSignature for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         self_: Resource<Signature>,
         _encoding: SignatureEncoding,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let signature = self.table.get(&self_)?;
-        let data = signature.inner().as_ref().as_ref().to_vec();
-        let array_output_handle = ArrayOutput::register(self.table, data)?;
-        Ok(array_output_handle)
+        Ok(signature.inner().as_ref().as_ref().to_vec())
     }
 
     fn drop(&mut self, rep: Resource<Signature>) -> wasmtime::Result<()> {

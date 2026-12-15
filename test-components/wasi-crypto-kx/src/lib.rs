@@ -20,7 +20,7 @@ wit_bindgen::generate!({
 #[cfg(test)]
 mod tests {
     use crate::wasi::crypto::common::{
-        ArrayOutput, CryptoErrno, KeypairEncoding, PublickeyEncoding, SecretkeyEncoding,
+        CryptoErrno, KeypairEncoding, PublickeyEncoding, SecretkeyEncoding,
     };
     use crate::wasi::crypto::kx::{KxKeypair, KxOptions, KxPublickey, KxSecretkey};
 
@@ -56,8 +56,8 @@ mod tests {
         let (kp1, pk1, sk1) = generate_kp("X25519");
         let (kp2, pk2, sk2) = generate_kp("X25519");
 
-        let ss1 = ArrayOutput::pull(sk1.dh(&pk2).unwrap()).unwrap();
-        let ss2 = ArrayOutput::pull(sk2.dh(&pk1).unwrap()).unwrap();
+        let ss1 = sk1.dh(&pk2).unwrap();
+        let ss2 = sk2.dh(&pk1).unwrap();
 
         assert_eq!(ss1, ss2, "DH shared secrets must be equal");
         assert_eq!(ss1.len(), 32, "X25519 shared secret is 32 bytes");
@@ -90,30 +90,30 @@ mod tests {
         let (kp, pk, sk) = generate_kp("X25519");
 
         // Export keypair as Raw, re-import, generate the same shared secret.
-        let kp_raw = ArrayOutput::pull(kp.export(KeypairEncoding::Raw).unwrap()).unwrap();
+        let kp_raw = kp.export(KeypairEncoding::Raw).unwrap();
         assert!(!kp_raw.is_empty());
 
         // Export public key as Raw, re-import.
-        let pk_raw = ArrayOutput::pull(pk.export(PublickeyEncoding::Raw).unwrap()).unwrap();
+        let pk_raw = pk.export(PublickeyEncoding::Raw).unwrap();
         assert_eq!(pk_raw.len(), 32, "X25519 public key is 32 bytes");
         let pk2 = KxPublickey::import("X25519", &pk_raw, PublickeyEncoding::Raw).unwrap();
 
         // Export secret key as Raw, re-import.
-        let sk_raw = ArrayOutput::pull(sk.export(SecretkeyEncoding::Raw).unwrap()).unwrap();
+        let sk_raw = sk.export(SecretkeyEncoding::Raw).unwrap();
         assert_eq!(sk_raw.len(), 32, "X25519 secret key is 32 bytes");
         let sk2 = KxSecretkey::import("X25519", &sk_raw, SecretkeyEncoding::Raw).unwrap();
 
         // Generate a second keypair and verify DH with re-imported keys gives same result.
         let (kp3, pk3, sk3) = generate_kp("X25519");
-        let ss_orig = ArrayOutput::pull(sk.dh(&pk3).unwrap()).unwrap();
-        let ss_reimport = ArrayOutput::pull(sk2.dh(&pk3).unwrap()).unwrap();
+        let ss_orig = sk.dh(&pk3).unwrap();
+        let ss_reimport = sk2.dh(&pk3).unwrap();
         assert_eq!(
             ss_orig, ss_reimport,
             "re-imported secret key must produce same DH result"
         );
 
-        let ss_orig2 = ArrayOutput::pull(sk3.dh(&pk).unwrap()).unwrap();
-        let ss_reimport2 = ArrayOutput::pull(sk3.dh(&pk2).unwrap()).unwrap();
+        let ss_orig2 = sk3.dh(&pk).unwrap();
+        let ss_reimport2 = sk3.dh(&pk2).unwrap();
         assert_eq!(
             ss_orig2, ss_reimport2,
             "re-imported public key must produce same DH result"
@@ -161,15 +161,11 @@ mod tests {
     fn kem_round_trip(alg: &str) -> (Vec<u8>, usize, usize, usize, usize) {
         let (kp, pk, sk) = generate_kp(alg);
 
-        let pk_raw = ArrayOutput::pull(pk.export(PublickeyEncoding::Raw).unwrap()).unwrap();
-        let sk_raw = ArrayOutput::pull(sk.export(SecretkeyEncoding::Raw).unwrap()).unwrap();
+        let pk_raw = pk.export(PublickeyEncoding::Raw).unwrap();
+        let sk_raw = sk.export(SecretkeyEncoding::Raw).unwrap();
 
-        let (secret_ao, encapsulated_ao) = pk.encapsulate().unwrap();
-        let secret = ArrayOutput::pull(secret_ao).unwrap();
-        let encapsulated = ArrayOutput::pull(encapsulated_ao).unwrap();
-
-        let decapsulated_ao = sk.decapsulate(&encapsulated).unwrap();
-        let decapsulated = ArrayOutput::pull(decapsulated_ao).unwrap();
+        let (secret, encapsulated) = pk.encapsulate().unwrap();
+        let decapsulated = sk.decapsulate(&encapsulated).unwrap();
 
         assert_eq!(
             secret, decapsulated,
@@ -272,27 +268,23 @@ mod tests {
         let (kp, pk, sk) = generate_kp(alg);
 
         // Export and re-import the encapsulation (public) key.
-        let pk_raw = ArrayOutput::pull(pk.export(PublickeyEncoding::Raw).unwrap()).unwrap();
+        let pk_raw = pk.export(PublickeyEncoding::Raw).unwrap();
         let pk2 = KxPublickey::import(alg, &pk_raw, PublickeyEncoding::Raw)
             .unwrap_or_else(|e| panic!("{alg}: KxPublickey::import failed: {e:?}"));
 
         // Export and re-import the decapsulation (secret) key.
-        let sk_raw = ArrayOutput::pull(sk.export(SecretkeyEncoding::Raw).unwrap()).unwrap();
+        let sk_raw = sk.export(SecretkeyEncoding::Raw).unwrap();
         let sk2 = KxSecretkey::import(alg, &sk_raw, SecretkeyEncoding::Raw)
             .unwrap_or_else(|e| panic!("{alg}: KxSecretkey::import failed: {e:?}"));
 
         // Encapsulate to the re-imported public key; decapsulate with the
         // re-imported secret key. The shared secrets must agree.
-        let (secret_ao, ct_ao) = pk2.encapsulate().unwrap_or_else(|e| {
+        let (secret, ct) = pk2.encapsulate().unwrap_or_else(|e| {
             panic!("{alg}: KxPublickey::encapsulate (re-imported pk) failed: {e:?}")
         });
-        let secret = ArrayOutput::pull(secret_ao).unwrap();
-        let ct = ArrayOutput::pull(ct_ao).unwrap();
-
-        let dec_ao = sk2.decapsulate(&ct).unwrap_or_else(|e| {
+        let decapsulated = sk2.decapsulate(&ct).unwrap_or_else(|e| {
             panic!("{alg}: KxSecretkey::decapsulate (re-imported sk) failed: {e:?}")
         });
-        let decapsulated = ArrayOutput::pull(dec_ao).unwrap();
 
         assert_eq!(
             secret, decapsulated,

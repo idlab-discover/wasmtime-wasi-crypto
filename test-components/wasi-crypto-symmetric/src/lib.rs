@@ -22,7 +22,7 @@ mod tests {
     // wit-bindgen re-exports every `use`d type inside each interface module,
     // so each type is imported from the interface that declares it; glob
     // imports from several modules would be ambiguous.
-    use crate::wasi::crypto::common::{ArrayOutput, CryptoErrno, Version};
+    use crate::wasi::crypto::common::{CryptoErrno, Version};
     use crate::wasi::crypto::secrets_manager::SecretsManager;
     use crate::wasi::crypto::symmetric::{
         SymmetricKey, SymmetricOptions, SymmetricState, SymmetricTag,
@@ -100,10 +100,9 @@ mod tests {
     }
 
     #[test]
-    fn key_export_produces_array_output() {
+    fn key_export_returns_raw_bytes() {
         let key = import("HMAC/SHA-256", b"0123456789abcdef0123456789abcdef");
-        let array_out = key.export().unwrap();
-        let bytes = ArrayOutput::pull(array_out).unwrap();
+        let bytes = key.export().unwrap();
         assert_eq!(bytes, b"0123456789abcdef0123456789abcdef");
     }
 
@@ -111,8 +110,7 @@ mod tests {
     fn key_export_round_trips_raw_material() {
         let raw = b"aaaabbbbccccddddaaaabbbbccccdddd";
         let key = import("HMAC/SHA-256", raw);
-        let array_out = key.export().unwrap();
-        let exported = ArrayOutput::pull(array_out).unwrap();
+        let exported = key.export().unwrap();
         assert_eq!(exported.as_slice(), raw.as_slice());
         drop(key);
     }
@@ -743,10 +741,7 @@ mod tests {
     #[test]
     fn aead_chacha20poly1305_key_len_is_32() {
         let key = generate("CHACHA20-POLY1305");
-        let raw = {
-            let ao = key.export().unwrap();
-            ArrayOutput::pull(ao).unwrap()
-        };
+        let raw = key.export().unwrap();
         assert_eq!(raw.len(), 32, "ChaCha20-Poly1305 key is 32 bytes");
         drop(key);
     }

@@ -1,4 +1,4 @@
-use crate::bindings::wasi::crypto::common::{ArrayOutput, Size, U64};
+use crate::bindings::wasi::crypto::common::{Size, U64};
 use crate::bindings::wasi::crypto::symmetric::{
     Host, HostSymmetricKey, HostSymmetricOptions, HostSymmetricState, HostSymmetricTag,
     SymmetricKey, SymmetricOptions, SymmetricState, SymmetricTag,
@@ -71,13 +71,9 @@ impl HostSymmetricKey for crate::crypto::WasiCryptoCtxView<'_> {
         Ok(handle)
     }
 
-    fn export(&mut self, self_: Resource<SymmetricKey>) -> CryptoResult<Resource<ArrayOutput>> {
+    fn export(&mut self, self_: Resource<SymmetricKey>) -> CryptoResult<Vec<u8>> {
         let symmetric_key = self.table.get(&self_)?;
-
-        let raw = symmetric_key.inner().as_raw()?.to_vec();
-
-        let array_output_handle = ArrayOutput::register(self.table, raw)?;
-        Ok(array_output_handle)
+        Ok(symmetric_key.inner().as_raw()?.to_vec())
     }
 
     fn drop(&mut self, rep: Resource<SymmetricKey>) -> wasmtime::Result<()> {

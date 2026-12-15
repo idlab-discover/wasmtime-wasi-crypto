@@ -20,7 +20,7 @@ wit_bindgen::generate!({
 #[cfg(test)]
 mod tests {
     use crate::wasi::crypto::common::{
-        ArrayOutput, CryptoErrno, KeypairEncoding, PublickeyEncoding, SecretkeyEncoding,
+        CryptoErrno, KeypairEncoding, PublickeyEncoding, SecretkeyEncoding,
     };
     use crate::wasi::crypto::secrets_manager::SecretsManager;
     use crate::wasi::crypto::signatures::{
@@ -103,9 +103,7 @@ mod tests {
         state.update(msg).unwrap();
         let sig = state.sign().unwrap();
         drop(state);
-        let array_out = sig.export(SignatureEncoding::Raw).unwrap();
-        drop(sig);
-        ArrayOutput::pull(array_out).unwrap()
+        sig.export(SignatureEncoding::Raw).unwrap()
     }
 
     /// Verify `raw_sig` over `msg` with `pk`. Returns the result directly so
@@ -165,11 +163,11 @@ mod tests {
 
         state.update(b"message").unwrap();
         let sig1 = state.sign().unwrap();
-        let raw1 = ArrayOutput::pull(sig1.export(SignatureEncoding::Raw).unwrap()).unwrap();
+        let raw1 = sig1.export(SignatureEncoding::Raw).unwrap();
         drop(sig1);
 
         let sig2 = state.sign().unwrap();
-        let raw2 = ArrayOutput::pull(sig2.export(SignatureEncoding::Raw).unwrap()).unwrap();
+        let raw2 = sig2.export(SignatureEncoding::Raw).unwrap();
         drop(sig2);
 
         // Signatures may be randomized, so the bytes may differ, but both must
@@ -213,7 +211,7 @@ mod tests {
         state.update(b"message part 2").unwrap();
         let raw_incremental = {
             let sig = state.sign().unwrap();
-            let bytes = ArrayOutput::pull(sig.export(SignatureEncoding::Raw).unwrap()).unwrap();
+            let bytes = sig.export(SignatureEncoding::Raw).unwrap();
             drop(sig);
             bytes
         };
@@ -259,11 +257,11 @@ mod tests {
         let (kp, pk) = generate_kp(alg);
 
         // Export + re-import public key via Raw encoding
-        let pk_raw = ArrayOutput::pull(pk.export(PublickeyEncoding::Raw).unwrap()).unwrap();
+        let pk_raw = pk.export(PublickeyEncoding::Raw).unwrap();
         let pk2 = SignaturePublickey::import(alg, &pk_raw, PublickeyEncoding::Raw).unwrap();
 
         // Export + re-import keypair via Raw encoding
-        let kp_raw = ArrayOutput::pull(kp.export(KeypairEncoding::Raw).unwrap()).unwrap();
+        let kp_raw = kp.export(KeypairEncoding::Raw).unwrap();
         let kp2 = SignatureKeypair::import(alg, &kp_raw, KeypairEncoding::Raw).unwrap();
 
         // Sign with re-imported keypair, verify with re-imported public key
@@ -285,7 +283,7 @@ mod tests {
         // Export the raw bytes from the signature object, then re-import and verify.
         // DER encoding is not supported by the WITX 0.10 reference implementation.
         let sig = Signature::import(alg, &raw_sig, SignatureEncoding::Raw).unwrap();
-        let exported = ArrayOutput::pull(sig.export(SignatureEncoding::Raw).unwrap()).unwrap();
+        let exported = sig.export(SignatureEncoding::Raw).unwrap();
         let sig2 = Signature::import(alg, &exported, SignatureEncoding::Raw).unwrap();
 
         let state = SignatureVerificationState::open(&pk, None).unwrap();
@@ -339,10 +337,10 @@ mod tests {
         let (kp, pk) = generate_kp(alg);
 
         // RSA public key via Local encoding (PKCS#8/DER)
-        let pk_raw = ArrayOutput::pull(pk.export(PublickeyEncoding::Local).unwrap()).unwrap();
+        let pk_raw = pk.export(PublickeyEncoding::Local).unwrap();
         let pk2 = SignaturePublickey::import(alg, &pk_raw, PublickeyEncoding::Local).unwrap();
 
-        let kp_raw = ArrayOutput::pull(kp.export(KeypairEncoding::Local).unwrap()).unwrap();
+        let kp_raw = kp.export(KeypairEncoding::Local).unwrap();
         let kp2 = SignatureKeypair::import(alg, &kp_raw, KeypairEncoding::Local).unwrap();
 
         let raw_sig = sign(&kp2, b"test");
@@ -463,10 +461,10 @@ mod tests {
         let alg = "ECDSA_P384_SHA384";
         let (kp, pk) = generate_kp(alg);
 
-        let pk_raw = ArrayOutput::pull(pk.export(PublickeyEncoding::Raw).unwrap()).unwrap();
+        let pk_raw = pk.export(PublickeyEncoding::Raw).unwrap();
         let pk2 = SignaturePublickey::import(alg, &pk_raw, PublickeyEncoding::Raw).unwrap();
 
-        let kp_raw = ArrayOutput::pull(kp.export(KeypairEncoding::Raw).unwrap()).unwrap();
+        let kp_raw = kp.export(KeypairEncoding::Raw).unwrap();
         let kp2 = SignatureKeypair::import(alg, &kp_raw, KeypairEncoding::Raw).unwrap();
 
         let raw_sig = sign(&kp2, b"test");
@@ -565,8 +563,7 @@ mod tests {
 
             // The same goes for a good signature imported as another algorithm, even though its bytes would verify.
             if let Some(lookalike_alg) = lookalike_alg {
-                let raw =
-                    ArrayOutput::pull(signature.export(SignatureEncoding::Raw).unwrap()).unwrap();
+                let raw = signature.export(SignatureEncoding::Raw).unwrap();
                 let relabeled =
                     Signature::import(lookalike_alg, &raw, SignatureEncoding::Raw).unwrap();
                 let result = verify(&pk, b"test", &relabeled);
@@ -765,7 +762,7 @@ mod tests {
         let sig = state.sign().unwrap();
         drop(state);
 
-        let raw_bytes = ArrayOutput::pull(sig.export(SignatureEncoding::Raw).unwrap()).unwrap();
+        let raw_bytes = sig.export(SignatureEncoding::Raw).unwrap();
         assert_eq!(
             raw_bytes.len(),
             64,
@@ -798,13 +795,13 @@ mod tests {
         let state = SignatureState::open(&kp, None).unwrap();
         state.update(b"first message").unwrap();
         let sig1 = state.sign().unwrap();
-        let raw1 = ArrayOutput::pull(sig1.export(SignatureEncoding::Raw).unwrap()).unwrap();
+        let raw1 = sig1.export(SignatureEncoding::Raw).unwrap();
         drop(sig1);
 
         // Second sign cycle on the same state handle
         state.update(b"second message").unwrap();
         let sig2 = state.sign().unwrap();
-        let raw2 = ArrayOutput::pull(sig2.export(SignatureEncoding::Raw).unwrap()).unwrap();
+        let raw2 = sig2.export(SignatureEncoding::Raw).unwrap();
         drop(sig2);
 
         // Both must verify
@@ -836,7 +833,7 @@ mod tests {
     #[test]
     fn keypair_export_import_ed25519_raw() {
         let kp = SignatureKeypair::generate("Ed25519", None).unwrap();
-        let raw = ArrayOutput::pull(kp.export(KeypairEncoding::Raw).unwrap()).unwrap();
+        let raw = kp.export(KeypairEncoding::Raw).unwrap();
         assert!(!raw.is_empty());
         let kp2 = SignatureKeypair::import("Ed25519", &raw, KeypairEncoding::Raw).unwrap();
         drop(kp);
@@ -859,7 +856,7 @@ mod tests {
     fn publickey_export_import_ed25519_raw() {
         let (kp, pk) = generate_kp("Ed25519");
 
-        let raw = ArrayOutput::pull(pk.export(PublickeyEncoding::Raw).unwrap()).unwrap();
+        let raw = pk.export(PublickeyEncoding::Raw).unwrap();
         assert_eq!(raw.len(), 32, "Ed25519 public key is 32 bytes");
 
         let pk2 = SignaturePublickey::import("Ed25519", &raw, PublickeyEncoding::Raw).unwrap();

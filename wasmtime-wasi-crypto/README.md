@@ -6,7 +6,7 @@ Wasmtime host implementation of the `wasi:crypto@0.13.0` WIT interfaces.
 
 Implements all nine `wasi:crypto` interfaces as Wasmtime component host functions:
 
-- `common`: `array-output` and the shared types (`crypto-errno`, key encodings, ...)
+- `common`: the shared types (`crypto-errno`, key encodings, ...)
 - `symmetric`: AEAD, hash, MAC, KDF, with their keys, options and states
 - `signatures`: ECDSA, EdDSA, RSA, with their key pairs, keys, options and states
 - `kx`: X25519, ML-KEM, X-Wing, with their key pairs, keys and options

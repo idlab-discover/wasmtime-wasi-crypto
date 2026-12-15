@@ -1,5 +1,5 @@
 use crate::bindings::wasi::crypto::common::{
-    ArrayOutput, CryptoErrno, KeypairEncoding, PublickeyEncoding, SecretkeyEncoding,
+    CryptoErrno, KeypairEncoding, PublickeyEncoding, SecretkeyEncoding,
 };
 use crate::bindings::wasi::crypto::kx::{
     Host, HostKxKeypair, HostKxOptions, HostKxPublickey, HostKxSecretkey, KxKeypair, KxOptions,
@@ -93,11 +93,9 @@ impl HostKxKeypair for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         self_: Resource<KxKeypair>,
         encoding: KeypairEncoding,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let kp = self.table.get(&self_)?;
-        let encoded = kp.export(encoding)?;
-        let array_output_handle = ArrayOutput::register(self.table, encoded)?;
-        Ok(array_output_handle)
+        kp.export(encoding)
     }
 
     fn publickey(&mut self, self_: Resource<KxKeypair>) -> CryptoResult<Resource<KxPublickey>> {
@@ -145,27 +143,22 @@ impl HostKxPublickey for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         self_: Resource<KxPublickey>,
         encoding: PublickeyEncoding,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let pk = self.table.get(&self_)?;
-        let encoded = pk.export(encoding)?;
-        let array_output_handle = ArrayOutput::register(self.table, encoded)?;
-        Ok(array_output_handle)
+        pk.export(encoding)
     }
 
     fn verify(&mut self, self_: Resource<KxPublickey>) -> CryptoResult<()> {
         self.table.get(&self_)?.verify()
     }
 
-    fn encapsulate(
-        &mut self,
-        self_: Resource<KxPublickey>,
-    ) -> CryptoResult<(Resource<ArrayOutput>, Resource<ArrayOutput>)> {
+    fn encapsulate(&mut self, self_: Resource<KxPublickey>) -> CryptoResult<(Vec<u8>, Vec<u8>)> {
         let pk = self.table.get(&self_)?;
         let encapsulated_secret = pk.encapsulate()?;
-        let secret_handle = ArrayOutput::register(self.table, encapsulated_secret.secret)?;
-        let encapsulated_secret_handle =
-            ArrayOutput::register(self.table, encapsulated_secret.encapsulated_secret)?;
-        Ok((secret_handle, encapsulated_secret_handle))
+        Ok((
+            encapsulated_secret.secret,
+            encapsulated_secret.encapsulated_secret,
+        ))
     }
 
     fn drop(&mut self, rep: Resource<KxPublickey>) -> wasmtime::Result<()> {
@@ -191,32 +184,28 @@ impl HostKxSecretkey for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         self_: Resource<KxSecretkey>,
         encoding: SecretkeyEncoding,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let sk = self.table.get(&self_)?;
-        let encoded = sk.export(encoding)?;
-        let array_output_handle = ArrayOutput::register(self.table, encoded)?;
-        Ok(array_output_handle)
+        sk.export(encoding)
     }
 
     fn dh(
         &mut self,
         self_: Resource<KxSecretkey>,
         pk: Resource<KxPublickey>,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let pk = self.table.get(&pk)?;
         let sk = self.table.get(&self_)?;
-        let shared_secret = sk.dh(pk)?;
-        ArrayOutput::register(self.table, shared_secret)
+        sk.dh(pk)
     }
 
     fn decapsulate(
         &mut self,
         self_: Resource<KxSecretkey>,
         encapsulated_secret: Vec<u8>,
-    ) -> CryptoResult<Resource<ArrayOutput>> {
+    ) -> CryptoResult<Vec<u8>> {
         let sk = self.table.get(&self_)?;
-        let shared_secret = sk.decapsulate(&encapsulated_secret)?;
-        ArrayOutput::register(self.table, shared_secret)
+        sk.decapsulate(&encapsulated_secret)
     }
 
     fn drop(&mut self, rep: Resource<KxSecretkey>) -> wasmtime::Result<()> {
