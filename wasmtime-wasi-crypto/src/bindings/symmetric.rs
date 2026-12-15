@@ -1,4 +1,4 @@
-use crate::bindings::wasi::crypto::common::{Size, U64};
+use crate::bindings::wasi::crypto::common::Size;
 use crate::bindings::wasi::crypto::symmetric::{
     Host, HostSymmetricKey, HostSymmetricOptions, HostSymmetricState, HostSymmetricTag,
     SymmetricKey, SymmetricOptions, SymmetricState, SymmetricTag,
@@ -121,7 +121,7 @@ impl HostSymmetricState for crate::crypto::WasiCryptoCtxView<'_> {
         &mut self,
         self_: Resource<SymmetricState>,
         name: String,
-    ) -> CryptoResult<U64> {
+    ) -> CryptoResult<u64> {
         let symmetric_state = self.table.get(&self_)?;
         let v = symmetric_state.inner().options_get_u64(&name)?;
         Ok(v)
@@ -158,10 +158,10 @@ impl HostSymmetricState for crate::crypto::WasiCryptoCtxView<'_> {
     fn squeeze_key(
         &mut self,
         self_: Resource<SymmetricState>,
-        alg_str: String,
+        algorithm: String,
     ) -> CryptoResult<Resource<SymmetricKey>> {
         let symmetric_state = self.table.get(&self_)?;
-        let tag = symmetric_state.locked(|mut state| state.squeeze_key(&alg_str))?;
+        let tag = symmetric_state.locked(|mut state| state.squeeze_key(&algorithm))?;
         let handle = self.table.push(tag)?;
         Ok(handle)
     }
@@ -221,12 +221,12 @@ impl HostSymmetricState for crate::crypto::WasiCryptoCtxView<'_> {
 }
 
 impl HostSymmetricTag for crate::crypto::WasiCryptoCtxView<'_> {
-    fn len(&mut self, self_: Resource<SymmetricTag>) -> CryptoResult<Size> {
+    fn len(&mut self, self_: Resource<SymmetricTag>) -> wasmtime::Result<Size> {
         let symmetric_tag = self.table.get(&self_)?;
         Ok(symmetric_tag.as_ref().len() as u32)
     }
 
-    fn pull(&mut self, this: Resource<SymmetricTag>) -> CryptoResult<Vec<u8>> {
+    fn pull(&mut self, this: Resource<SymmetricTag>) -> wasmtime::Result<Vec<u8>> {
         // `pull` takes an owned handle, so it consumes the tag.
         let symmetric_tag: SymmetricTag = self.table.delete(this)?;
         let out = symmetric_tag.as_ref().to_vec();

@@ -176,7 +176,7 @@ mod tests {
         let clone = state.clone().unwrap();
         // Both handles share the same underlying state: verify the clone produces a valid-length tag.
         let tag_clone = clone.squeeze_tag().unwrap();
-        let raw_clone = SymmetricTag::pull(tag_clone).unwrap();
+        let raw_clone = SymmetricTag::pull(tag_clone);
         assert_eq!(raw_clone.len(), 32); // HMAC/SHA-256 produces 32 bytes
         drop(key);
     }
@@ -213,7 +213,7 @@ mod tests {
         state.absorb(b"data").unwrap();
         state.absorb(b"more_data").unwrap();
         let tag = state.squeeze_tag().unwrap();
-        let raw = SymmetricTag::pull(tag).unwrap();
+        let raw = SymmetricTag::pull(tag);
         assert_eq!(raw.len(), 64); // HMAC/SHA-512 produces 64 bytes
         drop(key);
     }
@@ -223,9 +223,10 @@ mod tests {
         let key = import("HMAC/SHA-256", b"0123456789abcdef0123456789abcdef");
         let state = SymmetricState::open("HMAC/SHA-256", Some(&key), None).unwrap();
         let tag = state.squeeze_tag().unwrap();
-        let len = tag.len().unwrap();
+        let len = tag.len();
         assert_eq!(len, 32);
-        drop(tag);
+        // `len` must not consume the tag, so it can still be pulled.
+        assert_eq!(SymmetricTag::pull(tag).len(), 32);
         drop(key);
     }
 
@@ -239,7 +240,7 @@ mod tests {
         state.absorb(b"data").unwrap();
         state.absorb(b"more_data").unwrap();
         let tag = state.squeeze_tag().unwrap();
-        let expected = SymmetricTag::pull(tag).unwrap();
+        let expected = SymmetricTag::pull(tag);
 
         // Verify against the same input.
         let state2 = SymmetricState::open("HMAC/SHA-512", Some(&key), None).unwrap();
@@ -283,13 +284,13 @@ mod tests {
         let state = open("HMAC/SHA-256", Some(&key));
         state.absorb(b"context").unwrap();
         let tag = state.squeeze_tag().unwrap();
-        let raw = SymmetricTag::pull(tag).unwrap();
+        let raw = SymmetricTag::pull(tag);
         assert_eq!(raw.len(), 32); // HMAC/SHA-256 tag is 32 bytes
         // Repeat with different input — must produce a different tag.
         let state2 = open("HMAC/SHA-256", Some(&key));
         state2.absorb(b"other_context").unwrap();
         let tag2 = state2.squeeze_tag().unwrap();
-        let raw2 = SymmetricTag::pull(tag2).unwrap();
+        let raw2 = SymmetricTag::pull(tag2);
         assert_ne!(raw, raw2);
         drop(key);
     }
@@ -405,7 +406,7 @@ mod tests {
         let enc_state = SymmetricState::open("AES-256-GCM", Some(&key), Some(&opts)).unwrap();
         drop(opts);
         let (ciphertext, tag) = enc_state.encrypt_detached(message).unwrap();
-        let raw_tag = SymmetricTag::pull(tag).unwrap();
+        let raw_tag = SymmetricTag::pull(tag);
 
         let opts2 = SymmetricOptions::new();
         opts2.set("nonce", &nonce).unwrap();
@@ -784,7 +785,7 @@ mod tests {
         let enc_state = SymmetricState::open("CHACHA20-POLY1305", Some(&key), Some(&opts)).unwrap();
         drop(opts);
         let (ciphertext, tag) = enc_state.encrypt_detached(message).unwrap();
-        let raw_tag = SymmetricTag::pull(tag).unwrap();
+        let raw_tag = SymmetricTag::pull(tag);
 
         let opts2 = SymmetricOptions::new();
         opts2.set("nonce", &nonce).unwrap();
@@ -868,7 +869,7 @@ mod tests {
         let state = SymmetricState::open("XOODYAK-128", Some(&key), None).unwrap();
         state.absorb(b"data").unwrap();
         let tag = state.squeeze_tag().unwrap();
-        let raw = SymmetricTag::pull(tag).unwrap();
+        let raw = SymmetricTag::pull(tag);
         assert!(!raw.is_empty());
         drop(key);
     }

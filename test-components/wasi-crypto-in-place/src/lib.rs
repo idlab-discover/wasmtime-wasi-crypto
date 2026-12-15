@@ -609,7 +609,7 @@ mod tests {
         let (ciphertext, tag) = open(alg, &key)
             .encrypt_detached(&plaintext)
             .expect("encrypt_detached failed");
-        let raw_tag = SymmetricTag::pull(tag).expect("tag pull failed");
+        let raw_tag = SymmetricTag::pull(tag);
         let state = open(alg, &key);
 
         let (decrypted, m) = measure(|| {
@@ -749,7 +749,7 @@ mod tests {
             &m,
         );
         assert_in_place(input_ptr, &buf, &m);
-        let raw_tag = SymmetricTag::pull(tag).expect("tag pull failed");
+        let raw_tag = SymmetricTag::pull(tag);
 
         let state = open(alg, &key);
         let ((), m) = measure(|| {
