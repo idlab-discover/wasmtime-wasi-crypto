@@ -6,7 +6,7 @@ mod rsa;
 pub mod secretkey;
 pub mod signature;
 
-use crate::bindings::wasi::crypto::wasi_ephemeral_crypto_common::CryptoErrno;
+use crate::bindings::wasi::crypto::common::CryptoErrno;
 use crate::error::{CryptoError, CryptoResult};
 use crate::options::OptionsLike;
 pub use crate::signatures::signature::Signature;
@@ -94,15 +94,35 @@ impl TryFrom<&str> for SignatureAlgorithm {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct SignatureOptions {}
+pub struct SignatureOptions {
+    context: Option<Vec<u8>>,
+}
 
+impl SignatureOptions {
+    /// Refuses a context, even an empty one: none of the host's algorithms has
+    /// one, and quietly ignoring it would make signatures valid in contexts
+    /// they were never meant for.
+    pub(crate) fn ensure_no_context(&self) -> CryptoResult<()> {
+        if self.context.is_some() {
+            return Err(CryptoErrno::UnsupportedOption.into());
+        }
+        Ok(())
+    }
+}
+
+// No `get`: the WIT `signature-options` resource has no getter.
 impl OptionsLike for SignatureOptions {
     fn as_any(&self) -> &dyn Any {
         self
     }
 
-    fn set(&mut self, _name: &str, _value: &[u8]) -> CryptoResult<()> {
-        Err(CryptoErrno::UnsupportedOption.into())
+    fn set(&mut self, name: &str, value: &[u8]) -> CryptoResult<()> {
+        let option = match name.to_lowercase().as_str() {
+            "context" => &mut self.context,
+            _ => return Err(CryptoErrno::UnsupportedOption.into()),
+        };
+        *option = Some(value.to_vec());
+        Ok(())
     }
 
     fn set_u64(&mut self, _name: &str, _value: u64) -> CryptoResult<()> {

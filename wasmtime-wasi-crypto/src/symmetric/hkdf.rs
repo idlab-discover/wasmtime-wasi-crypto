@@ -2,9 +2,7 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroize;
 
 use crate::{
-    bindings::wasi::crypto::{
-        wasi_ephemeral_crypto_common::CryptoErrno, wasi_ephemeral_crypto_symmetric::SymmetricKey,
-    },
+    bindings::wasi::crypto::{common::CryptoErrno, symmetric::SymmetricKey},
     error::CryptoResult,
     options::OptionsLike,
     rand::SecureRandom,
@@ -177,12 +175,16 @@ impl SymmetricStateLike for HkdfSymmetricState {
         builder.import(&raw_prk)
     }
 
-    fn squeeze_unchecked(&mut self) -> CryptoResult<Vec<u8>> {
-        let out_len = match self.alg {
-            SymmetricAlgorithm::HkdfSha256Expand => 32,
-            SymmetricAlgorithm::HkdfSha512Expand => 64,
+    fn squeeze_unchecked(&mut self, out_len: usize) -> CryptoResult<Vec<u8>> {
+        // HKDF-Expand outputs at most 255 hash blocks (RFC 5869, section 2.3).
+        let max_len = match self.alg {
+            SymmetricAlgorithm::HkdfSha256Expand => 255 * 32,
+            SymmetricAlgorithm::HkdfSha512Expand => 255 * 64,
             _ => return Err(CryptoErrno::InvalidOperation.into()),
         };
+        if out_len > max_len {
+            return Err(CryptoErrno::Overflow.into());
+        }
         let mut out = vec![0u8; out_len];
         match self.alg {
             SymmetricAlgorithm::HkdfSha256Expand => Hkdf::<Sha256>::from_prk(&self.key)

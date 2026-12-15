@@ -5,8 +5,9 @@ use rkyv::rancor;
 use zeroize::Zeroize;
 
 use crate::{
-    bindings::wasi::crypto::wasi_ephemeral_crypto_common::{
-        CryptoErrno, KeypairEncoding, PublickeyEncoding, Signature,
+    bindings::wasi::crypto::{
+        common::{CryptoErrno, KeypairEncoding, PublickeyEncoding},
+        signatures::Signature,
     },
     error::CryptoResult,
     signatures::{
@@ -286,6 +287,10 @@ impl SignatureStateLike for RsaSignatureState<'_> {
     }
 
     fn sign(&mut self) -> CryptoResult<Signature> {
+        // For PSS, BoringSSL draws a fresh salt as long as the digest for every
+        // signature, as `docs/wasi-crypto.md` "Signatures" requires.
+        // TODO: return `rng_error` when the OS RNG fails. BoringSSL calls `abort()`
+        // instead (`CRYPTO_sysrand`), which no error mapping here can catch.
         let signature = self
             .signer
             .sign_to_vec()
@@ -306,7 +311,7 @@ impl SignatureStateLike for RsaSignatureState<'_> {
         self.signer = new_signer;
 
         let signature = RsaSignature::new(signature);
-        Ok(Signature::new(Box::new(signature)))
+        Ok(Signature::new(self.alg, Box::new(signature)))
     }
 }
 
@@ -346,9 +351,9 @@ impl SignatureVerificationStateLike for RsaSignatureVerificationState<'_> {
         if !self
             .verifier
             .verify(signature.as_ref())
-            .map_err(|_| CryptoErrno::InvalidSignature)?
+            .map_err(|_| CryptoErrno::VerificationFailed)?
         {
-            return Err(CryptoErrno::InvalidSignature.into());
+            return Err(CryptoErrno::VerificationFailed.into());
         }
         Ok(())
     }

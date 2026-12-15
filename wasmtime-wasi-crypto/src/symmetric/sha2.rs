@@ -1,9 +1,7 @@
 use ::sha2::{Digest, Sha256, Sha384, Sha512, Sha512_256};
 
 use crate::{
-    bindings::wasi::crypto::{
-        wasi_ephemeral_crypto_common::CryptoErrno, wasi_ephemeral_crypto_symmetric::SymmetricKey,
-    },
+    bindings::wasi::crypto::{common::CryptoErrno, symmetric::SymmetricKey},
     error::CryptoResult,
     options::OptionsLike,
     symmetric::{SymmetricAlgorithm, SymmetricOptions, state::SymmetricStateLike},
@@ -87,17 +85,17 @@ impl SymmetricStateLike for Sha2SymmetricState {
         Ok(())
     }
 
-    fn squeeze_unchecked(&mut self) -> CryptoResult<Vec<u8>> {
-        let raw = match &self.ctx {
+    fn squeeze_unchecked(&mut self, out_len: usize) -> CryptoResult<Vec<u8>> {
+        let mut raw = match &self.ctx {
             HashVariant::Sha256(x) => x.clone().finalize().to_vec(),
             HashVariant::Sha384(x) => x.clone().finalize().to_vec(),
             HashVariant::Sha512(x) => x.clone().finalize().to_vec(),
             HashVariant::Sha512_256(x) => x.clone().finalize().to_vec(),
         };
-        // if !(raw.len() >= out.len()) {
-        //     return Err(CryptoErrno::InvalidLength);
-        // };
-        // out.copy_from_slice(&raw[..out.len()]);
+        if raw.len() < out_len {
+            return Err(CryptoErrno::InvalidLength.into());
+        }
+        raw.truncate(out_len);
 
         Ok(raw)
     }

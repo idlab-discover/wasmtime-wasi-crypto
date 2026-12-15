@@ -1,7 +1,7 @@
 use crate::{
     bindings::wasi::crypto::{
-        wasi_ephemeral_crypto_common::{CryptoErrno, SymmetricTag},
-        wasi_ephemeral_crypto_symmetric::SymmetricKey,
+        common::CryptoErrno,
+        symmetric::{SymmetricKey, SymmetricTag},
     },
     error::CryptoResult,
     limits::Limits,
@@ -103,15 +103,15 @@ pub trait SymmetricStateLike: Sync + Send {
         self.absorb_unchecked(data)
     }
 
-    fn squeeze_unchecked(&mut self) -> CryptoResult<Vec<u8>> {
+    fn squeeze_unchecked(&mut self, _out_len: usize) -> CryptoResult<Vec<u8>> {
         Err(CryptoErrno::InvalidOperation.into())
     }
 
-    fn squeeze(&mut self) -> CryptoResult<Vec<u8>> {
-        // if !self.size_limit().is_none_or(|l| out.len() <= l) {
-        //     return Err(CryptoErrno::Overflow);
-        // }
-        self.squeeze_unchecked()
+    fn squeeze(&mut self, out_len: usize) -> CryptoResult<Vec<u8>> {
+        if self.size_limit().is_some_and(|l| out_len > l) {
+            return Err(CryptoErrno::Overflow.into());
+        }
+        self.squeeze_unchecked(out_len)
     }
 
     fn squeeze_key(&mut self, _alg_str: &str) -> CryptoResult<SymmetricKey> {
