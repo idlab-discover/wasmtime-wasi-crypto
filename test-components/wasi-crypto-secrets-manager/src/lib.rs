@@ -6,7 +6,7 @@ wit_bindgen::generate!({
         package wasi-crypto-tests:secrets-manager;
 
         world secrets-manager-tests {
-            import wasi:crypto/secrets-manager@0.12.0;
+            import wasi:crypto/secrets-manager@0.13.0;
         }
     ",
     world: "secrets-manager-tests",

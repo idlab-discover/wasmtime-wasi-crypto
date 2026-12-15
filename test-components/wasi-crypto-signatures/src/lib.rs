@@ -6,8 +6,8 @@ wit_bindgen::generate!({
         package wasi-crypto-tests:signatures;
 
         world signatures-tests {
-            import wasi:crypto/signatures@0.12.0;
-            import wasi:crypto/signatures-managed@0.12.0;
+            import wasi:crypto/signatures@0.13.0;
+            import wasi:crypto/signatures-managed@0.13.0;
         }
     ",
     world: "signatures-tests",

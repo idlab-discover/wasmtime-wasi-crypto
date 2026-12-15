@@ -1,6 +1,6 @@
 # wasmtime-wasi-crypto
 
-Wasmtime host implementation of the `wasi:crypto@0.12.0` WIT interfaces.
+Wasmtime host implementation of the `wasi:crypto@0.13.0` WIT interfaces.
 
 ## What this crate does
 

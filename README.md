@@ -1,6 +1,6 @@
 # wasmtime-wasi-crypto-workspace
 
-A WIP Wasmtime host implementation of [wasi-crypto](https://github.com/WebAssembly/wasi-crypto) using the modern WIT / Component Model interface (v0.12.0).
+A WIP Wasmtime host implementation of [wasi-crypto](https://github.com/WebAssembly/wasi-crypto) using the modern WIT / Component Model interface (v0.13.0).
 
 The WIT spec started as a direct, conservative translation of the [WITX 0.10 spec](https://github.com/WebAssembly/wasi-crypto/tree/main/witx/witx-0.10) (v0.11.0). It was contributed upstream via [PR #94](https://github.com/WebAssembly/wasi-crypto/pull/94). Version 0.12.0 regroups it into one interface per algorithm family, with methods on resources.
 

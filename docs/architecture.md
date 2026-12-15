@@ -17,7 +17,7 @@ symmetric/, signatures/,         Crypto implementation modules
 key_exchange/
 ```
 
-The `spec/` submodule is the local copy of the WIT spec (`wasi:crypto@0.12.0`). The WIT spec started as a direct, conservative translation of the [WITX 0.10 spec](https://github.com/WebAssembly/wasi-crypto/tree/main/witx/witx-0.10) (see [PR #94](https://github.com/WebAssembly/wasi-crypto/pull/94)). Version 0.12.0 keeps its behaviour but regroups it: each resource is declared in the interface that implements it, functions on a resource are methods, and each algorithm family (`symmetric`, `signatures`, `kx`) has its own key, options and state resources. Optional functionality (the secrets manager, managed keys, external secrets) lives in separate interfaces. `spec/wit/README.md` lists the changes.
+The `spec/` submodule is the local copy of the WIT spec (`wasi:crypto@0.13.0`). The WIT spec started as a direct, conservative translation of the [WITX 0.10 spec](https://github.com/WebAssembly/wasi-crypto/tree/main/witx/witx-0.10) (see [PR #94](https://github.com/WebAssembly/wasi-crypto/pull/94)). Version 0.12.0 keeps its behaviour but regroups it: each resource is declared in the interface that implements it, functions on a resource are methods, and each algorithm family (`symmetric`, `signatures`, `kx`) has its own key, options and state resources. Optional functionality (the secrets manager, managed keys, external secrets) lives in separate interfaces. `spec/wit/README.md` lists the changes.
 
 ## Key types (`crypto.rs`)
 

@@ -7,7 +7,7 @@ wit_bindgen::generate!({
         package wasi-crypto-tests:kx;
 
         world kx-tests {
-            import wasi:crypto/kx@0.12.0;
+            import wasi:crypto/kx@0.13.0;
         }
     ",
     world: "kx-tests",

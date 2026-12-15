@@ -28,7 +28,7 @@ wit_bindgen::generate!({
         package wasi-crypto-tests:in-place;
 
         world in-place-tests {
-            import wasi:crypto/symmetric@0.12.0;
+            import wasi:crypto/symmetric@0.13.0;
         }
     ",
     world: "in-place-tests",

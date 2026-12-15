@@ -8,8 +8,8 @@ wit_bindgen::generate!({
         package wasi-crypto-tests:common;
 
         world common-tests {
-            import wasi:crypto/common@0.12.0;
-            import wasi:crypto/symmetric@0.12.0;
+            import wasi:crypto/common@0.13.0;
+            import wasi:crypto/symmetric@0.13.0;
         }
     ",
     world: "common-tests",

@@ -4,4 +4,4 @@
 [submodule "spec"]
 	path = spec
 	url = git@github.com:idlab-discover/wasi-crypto.git
-	branch = interface-shuffle
+	branch = wit-cleanup

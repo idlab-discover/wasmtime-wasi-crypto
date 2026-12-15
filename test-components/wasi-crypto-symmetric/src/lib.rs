@@ -6,8 +6,8 @@ wit_bindgen::generate!({
         package wasi-crypto-tests:symmetric;
 
         world symmetric-tests {
-            import wasi:crypto/symmetric@0.12.0;
-            import wasi:crypto/symmetric-managed@0.12.0;
+            import wasi:crypto/symmetric@0.13.0;
+            import wasi:crypto/symmetric-managed@0.13.0;
         }
     ",
     world: "symmetric-tests",
