@@ -31,17 +31,6 @@ impl HostSecretsManagerOptions for crate::crypto::WasiCryptoCtxView<'_> {
         self.table.get_mut(&self_)?.set_u64(&name, value)
     }
 
-    fn set_guest_buffer(
-        &mut self,
-        self_: Resource<SecretsManagerOptions>,
-        name: String,
-        buffer: Vec<u8>,
-    ) -> CryptoResult<()> {
-        // Same as `set`, as for the other option types: a `list<u8>` can't
-        // give the host a buffer in guest memory.
-        self.set(self_, name, buffer)
-    }
-
     fn drop(&mut self, rep: Resource<SecretsManagerOptions>) -> wasmtime::Result<()> {
         self.table.delete(rep)?;
         Ok(())

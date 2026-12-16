@@ -30,17 +30,6 @@ impl HostSymmetricOptions for crate::crypto::WasiCryptoCtxView<'_> {
         self.table.get_mut(&self_)?.set_u64(&name, value)
     }
 
-    fn set_guest_buffer(
-        &mut self,
-        self_: Resource<SymmetricOptions>,
-        name: String,
-        buffer: Vec<u8>,
-    ) -> CryptoResult<()> {
-        // A `list<u8>` is a copy, not a buffer in guest memory, so this can
-        // only behave like `set`.
-        self.set(self_, name, buffer)
-    }
-
     fn drop(&mut self, rep: Resource<SymmetricOptions>) -> wasmtime::Result<()> {
         self.table.delete(rep)?;
         Ok(())

@@ -41,7 +41,6 @@ Algorithm strings are matched case-insensitively via `.to_uppercase()`.
 | `context`      | `Vec<u8>`           | `set`              |
 | `salt`         | `Vec<u8>`           | `set`              |
 | `nonce`        | `Vec<u8>`           | `set`              |
-| `buffer`       | `&'static mut [u8]` | `set-guest-buffer` |
 | `memory_limit` | `u64`               | `set-u64`          |
 | `ops_limit`    | `u64`               | `set-u64`          |
 | `parallelism`  | `u64`               | `set-u64`          |

@@ -38,14 +38,12 @@ Options are an optional handle passed to algorithm constructors. Each family int
 
 | WIT resource              | Rust type               | Supported options                                                        |
 | ------------------------- | ----------------------- | ------------------------------------------------------------------------ |
-| `symmetric-options`       | `SymmetricOptions`      | context, salt, nonce, memory_limit, ops_limit, parallelism, guest_buffer |
+| `symmetric-options`       | `SymmetricOptions`      | context, salt, nonce, memory_limit, ops_limit, parallelism               |
 | `signature-options`       | `SignatureOptions`      | none                                                                     |
 | `kx-options`              | `KxOptions`             | none (a `context` field exists but is never read)                        |
 | `secrets-manager-options` | `SecretsManagerOptions` | none                                                                     |
 
 Because the handle types differ per family, passing one family's options to another family's function no longer type-checks.
-
-`set-guest-buffer` exists on every options resource as a deprecated shim. In WITX it was a raw pointer into guest memory; in WIT it falls back to `set` with a `list<u8>`. Long-term fix: caller-supplied buffers from WASI 0.3.
 
 ## WIT divergences from WITX 0.10
 
@@ -54,7 +52,7 @@ The WIT spec is a conservative translation but a few deviations were unavoidable
 | Area                                | WITX behavior                                          | WIT behavior                                                   |
 | ----------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
 | `symmetric-state.decrypt`           | In-place decryption via pointer aliasing               | Separate output buffer; caller passes explicit `out-len: size` |
-| `<family>-options.set-guest-buffer` | Raw pointer into guest linear memory                   | `list<u8>` stopgap; deprecated in 0.11.0                       |
+| `options_set_guest_buffer`          | Raw pointer into guest linear memory                   | Removed in 0.13.0; a `list<u8>` is always a copy               |
 | `size` type                         | `usize` (platform word)                                | `u32`                                                          |
 | `version`                           | `u64` constant                                         | `variant` with named cases                                     |
 | Batch interfaces                    | Defined and broken (also not present in wasmtime impl) | Defined but commented out of `world.wit`                       |

@@ -8,10 +8,6 @@ pub trait OptionsLike: Send + Sized {
         Err(CryptoErrno::UnsupportedOption.into())
     }
 
-    fn set_guest_buffer(&mut self, _name: &str, _buffer: &'static mut [u8]) -> CryptoResult<()> {
-        Err(CryptoErrno::UnsupportedOption.into())
-    }
-
     fn get(&self, _name: &str) -> CryptoResult<Vec<u8>> {
         Err(CryptoErrno::UnsupportedOption.into())
     }
